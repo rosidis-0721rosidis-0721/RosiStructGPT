@@ -1,0 +1,20 @@
+name: RosiStructGPT
+version: '1.5.0'
+authors: ['Rosidis/罗西迪斯']
+main: cn.ruilin.village.Villages
+bootstrapper: cn.ruilin.village.VillageBootstrap
+api-version: '1.21.11'
+folia-supported: true
+load: STARTUP
+description: Register user-supplied structures with vanilla world generation.
+dependencies:
+  bootstrap:
+    CraftEngine:
+      load: BEFORE
+      required: false
+      join-classpath: false
+  server:
+    CraftEngine:
+      load: BEFORE
+      required: false
+      join-classpath: true
