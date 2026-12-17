@@ -6,6 +6,8 @@
 
 v1.5.0 · Minecraft Java Edition **1.21.11** · Java **21** · Paper / Folia · [MIT](LICENSE) · **Rosidis/罗西迪斯**
 
+**主要制作人 / Main creators:** Rosidis/罗西迪斯 · ChatGPT（AI 协作开发 / AI-assisted development）
+
 [项目初衷 / Motivation](#why) · [安装 / Installation](#install) · [导入住宅 / Import a house](#house) · [配置 / Configuration](#settings) · [多模块结构 / Modular structures](#modules) · [验证 / Verification](#verify) · [构建 / Build](#build)
 
 <a id="why"></a>
