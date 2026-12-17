@@ -1,0 +1,8 @@
+# RosiStructGPT 1.5.0 | Minecraft Java Edition 1.21.11
+# 修改建筑或配置后完整重启服务器。
+# Restart the server after editing templates or configuration files.
+enabled: true
+
+# 使用 CraftEngine 自定义方块或物品时设为 true，并安装对应的附属包。
+# Set this to true for CraftEngine blocks or items and install the matching content packs.
+craftengine: false
