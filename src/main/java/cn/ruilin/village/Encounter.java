@@ -65,7 +65,8 @@ final class Encounter {
             String cost,
             int amount,
             String reward,
-            int quantity) {
+            int quantity,
+            Rules rules) {
         static String text(Map<String, Object> c, String key, String def) {
             Object v = c.getOrDefault(key, def);
             require(v instanceof String && v.toString().length() <= 900, key + " 字段应为文字");
@@ -147,7 +148,8 @@ final class Encounter {
                     text(c, "cost", "ECHO_SHARD"),
                     num(c, "amount", 1, 1, 64),
                     text(c, "reward", "DIAMOND"),
-                    num(c, "quantity", 2, 1, 64));
+                    num(c, "quantity", 2, 1, 64),
+                    Rules.parse(c, core));
         }
     }
 
@@ -242,6 +244,82 @@ final class Encounter {
         return line;
     }
 
+    private final Map<String, Integer> paid = new TreeMap<>();
+    private final Map<String, String> previous = new HashMap<>();
+
+    synchronized String draw(String key, List<String> lines) {
+        if (lines.isEmpty()) return "";
+        var pool = new ArrayList<>(lines);
+        if (pool.size() > 1) pool.remove(previous.get(key));
+        var result =
+                pool.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(pool.size()));
+        previous.put(key, result);
+        return result;
+    }
+
+    int health(boolean next) {
+        return Rules.scale(cfg.hp(), cfg.rules().hpStep(), used() + (next ? 1 : 0), 1024);
+    }
+
+    int damage() {
+        return Rules.scale(cfg.damage(), cfg.rules().damageStep(), used(), 100);
+    }
+
+    synchronized long wins() {
+        return used() + (locked() ? 0 : 1);
+    }
+
+    synchronized boolean protect() {
+        return locked() || (!cfg.rules().gates().isEmpty() && canRecall());
+    }
+
+    synchronized boolean sealed(Point p) {
+        if (!protect()) return false;
+        var q = new Point(p.x() - center.x(), p.y() - center.y(), p.z() - center.z());
+        var threshold = cfg.rules().gates().get(q);
+        return threshold != null ? wins() < threshold : core.contains(p) && locked();
+    }
+
+    synchronized int take(String key, int count) {
+        if (!canRecall() || count <= 0) return 0;
+        return Math.max(
+                0,
+                Math.min(
+                        count,
+                        cfg.rules().costs().getOrDefault(key, 0) - paid.getOrDefault(key, 0)));
+    }
+
+    synchronized boolean completes(String key, int add) {
+        for (var it : cfg.rules().costs().entrySet())
+            if (paid.getOrDefault(it.getKey(), 0) + (it.getKey().equals(key) ? add : 0)
+                    != it.getValue()) return false;
+        return true;
+    }
+
+    synchronized String progress() {
+        var s = new StringJoiner(" · ");
+        cfg.rules().costs().forEach((k, v) -> s.add(k + " " + paid.getOrDefault(k, 0) + "/" + v));
+        return s.toString();
+    }
+
+    synchronized void deposit(Path dir, String key, int n) throws IOException {
+        require(n > 0 && take(key, n) == n, "Invalid contribution");
+        var backup = new TreeMap<>(paid);
+        try {
+            if (completes(key, n)) {
+                paid.clear();
+                require(recordRecall(dir), "Recall unavailable");
+            } else {
+                paid.merge(key, n, Integer::sum);
+                save(dir, true);
+            }
+        } catch (IOException | RuntimeException ex) {
+            paid.clear();
+            paid.putAll(backup);
+            throw ex;
+        }
+    }
+
     private volatile long revivals;
     private volatile Integer override;
 
@@ -278,6 +356,9 @@ final class Encounter {
 
     synchronized void setLimit(Path dir, Integer value) throws IOException {
         require(value == null || value >= -1, "上限须为 -1、0 或正整数");
+        require(
+                cfg.rules().gates().isEmpty() && paid.isEmpty(),
+                "Cannot change a staged limit or an active payment");
         Integer old = override;
         override = value;
         try {
@@ -361,6 +442,7 @@ final class Encounter {
 
     synchronized void save(Path dir, boolean cleared) throws IOException {
         Properties p = new Properties();
+        paid.forEach((k, v) -> p.setProperty("paid." + k, v.toString()));
         p.setProperty("world", world.toString());
         p.setProperty("center", center.text());
         p.setProperty("profile", cfg.id);
@@ -407,6 +489,18 @@ final class Encounter {
                         b.y,
                         b.z,
                         "true".equals(p.getProperty("cleared")));
+        for (String key : p.stringPropertyNames())
+            if (key.startsWith("paid.")) {
+                int n = Integer.parseInt(p.getProperty(key));
+                String item = key.substring(5);
+                require(
+                        n > 0 && n <= cfg.rules().costs().getOrDefault(item, 0),
+                        "Saved payments conflict with profile " + cfg.id());
+                result.paid.put(item, n);
+            }
+        require(
+                result.paid.isEmpty() || !result.completes("", 0),
+                "Saved payments require previous recipe");
         result.revivals = Long.parseLong(p.getProperty("revivals", "0"));
         require(result.revivals >= 0, "复召次数不可为负数");
         if (p.containsKey("max-revivals")) {

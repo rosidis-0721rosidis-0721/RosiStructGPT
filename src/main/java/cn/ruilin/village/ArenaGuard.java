@@ -22,16 +22,15 @@ final class ArenaGuard implements Listener {
     private boolean lock(Block b) {
         if (sites.empty()) return false;
         Encounter a = sites.at(b.getWorld(), b.getX(), b.getY(), b.getZ());
-        return a != null && a.locked();
+        return a != null && a.protect();
     }
 
     private boolean core(Location l) {
         if (l == null || l.getWorld() == null) return false;
         var a = sites.at(l);
         return a != null
-                && a.locked()
-                && a.core.contains(
-                        new Encounter.Point(l.getBlockX(), l.getBlockY(), l.getBlockZ()));
+                && a.protect()
+                && a.sealed(new Encounter.Point(l.getBlockX(), l.getBlockY(), l.getBlockZ()));
     }
 
     private boolean core(Inventory inv) {
@@ -70,7 +69,9 @@ final class ArenaGuard implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void interact(PlayerInteractEvent e) {
         var b = e.getClickedBlock();
-        if (b == null || !lock(b)) return;
+        if (b == null) return;
+        if (e.getAction() == Action.RIGHT_CLICK_BLOCK && sites.offer(e, b)) return;
+        if (!lock(b)) return;
         var hand = e.getItem();
         String tool = hand == null ? "" : hand.getType().name();
         boolean altering =
@@ -183,7 +184,7 @@ final class ArenaGuard implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void hanging(org.bukkit.event.hanging.HangingBreakEvent e) {
         var a = sites.at(e.getEntity().getLocation());
-        if (a != null && a.locked()) e.setCancelled(true);
+        if (a != null && a.protect()) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -191,14 +192,14 @@ final class ArenaGuard implements Listener {
         if (e.getEntity() instanceof org.bukkit.entity.ArmorStand
                 || e.getEntity() instanceof org.bukkit.entity.ItemFrame) {
             var a = sites.at(e.getEntity().getLocation());
-            if (a != null && a.locked()) e.setCancelled(true);
+            if (a != null && a.protect()) e.setCancelled(true);
         }
     }
 
     @EventHandler(ignoreCancelled = true)
     public void armor(PlayerArmorStandManipulateEvent e) {
         var a = sites.at(e.getRightClicked().getLocation());
-        if (a != null && a.locked()) e.setCancelled(true);
+        if (a != null && a.protect()) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)

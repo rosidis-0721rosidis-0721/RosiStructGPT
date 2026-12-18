@@ -36,6 +36,8 @@ final class ChallengeService implements Listener {
     private static final String MARK = "rosistructgpt.arena.", TAG = "rosistructgpt.duel";
     private final JavaPlugin plugin;
     private final Path home, dir;
+    private final Map<String, ResolvableProfile> skins = new HashMap<>();
+    private final Map<String, ItemStack> wings = new HashMap<>();
     private final Map<String, Profile> profiles = new LinkedHashMap<>();
     private final Map<String, Encounter> sites = new ConcurrentHashMap<>();
     private final Map<UUID, Encounter> assigned = new ConcurrentHashMap<>();
@@ -78,6 +80,27 @@ final class ChallengeService implements Listener {
             Profile cfg = Profile.read(row.getKey(), (Map<String, Object>) row.getValue());
             checkItem(cfg.cost(), cfg.amount());
             checkItem(cfg.reward(), cfg.quantity());
+            for (String type : cfg.rules().costs().keySet()) checkItem(type, 1);
+            for (var drop : cfg.rules().prizes()) checkItem(drop.type(), drop.max());
+            if (!cfg.rules().skinFile().isEmpty())
+                try {
+                    skins.put(cfg.id(), SignedSkin.read(home, cfg.rules().skinFile()).profile());
+                } catch (Exception | LinkageError e) {
+                    plugin.getLogger()
+                            .warning(
+                                    "Skin unavailable / 皮肤不可用 " + cfg.id() + ": " + e.getMessage());
+                }
+            if (!cfg.rules().wings().isEmpty()) {
+                var visual = new ItemStack(Material.ELYTRA);
+                var meta = visual.getItemMeta();
+                var component = meta.getEquippable();
+                component.setSlot(EquipmentSlot.CHEST);
+                component.setModel(
+                        Objects.requireNonNull(NamespacedKey.fromString(cfg.rules().wings())));
+                meta.setEquippable(component);
+                visual.setItemMeta(meta);
+                wings.put(cfg.id(), visual);
+            }
             profiles.put(row.getKey(), cfg);
         }
         try (var files = Files.list(dir)) {
@@ -337,15 +360,18 @@ final class ChallengeService implements Listener {
                             if (m instanceof Mannequin npc) {
                                 npc.setImmovable(true);
                                 npc.setDescription(Component.text("右键交谈"));
-                                if (!p.skin().isBlank())
+                                if (skins.containsKey(p.id())) {
+                                    npc.setProfile(skins.get(p.id()));
+                                    SignedSkin.layers(npc);
+                                } else if (!p.skin().isBlank())
                                     npc.setProfile(
                                             ResolvableProfile.resolvableProfile()
                                                     .name(p.skin())
                                                     .build());
                             }
                             Objects.requireNonNull(m.getAttribute(Attribute.MAX_HEALTH))
-                                    .setBaseValue(p.hp());
-                            m.setHealth(p.hp());
+                                    .setBaseValue(a.health(a.canRecall()));
+                            m.setHealth(a.health(a.canRecall()));
                             var kb = m.getAttribute(Attribute.KNOCKBACK_RESISTANCE);
                             if (kb != null) kb.setBaseValue(1);
                         });
@@ -355,11 +381,13 @@ final class ChallengeService implements Listener {
             return false;
         }
         assigned.put(actor.getUniqueId(), a);
+        if (wings.containsKey(p.id())) displayLater(actor, a, null);
         actor.getScheduler()
                 .runAtFixedRate(
                         plugin,
                         new java.util.function.Consumer<
                                 io.papermc.paper.threadedregions.scheduler.ScheduledTask>() {
+                            final AbilityCycle cycle = new AbilityCycle();
                             int attack, previous = -1;
 
                             public void accept(
@@ -400,6 +428,7 @@ final class ChallengeService implements Listener {
                                         return;
                                     }
                                     if (before == COUNTDOWN) {
+                                        cycle.reset();
                                         actor.setInvulnerable(false);
                                         actor.setSilent(false);
                                         if (actor instanceof Mannequin npc)
@@ -413,7 +442,14 @@ final class ChallengeService implements Listener {
                                         }
                                         attack = 0;
                                     }
-                                    if (players.isEmpty()) return;
+                                    if (players.isEmpty()) {
+                                        cycle.pending = null;
+                                        return;
+                                    }
+                                    if (cycle.tick(a, actor, players)) {
+                                        attack = 0;
+                                        return;
+                                    }
                                     if ((attack += 5) < p.interval()) return;
                                     attack = 0;
                                     Player victim =
@@ -458,7 +494,7 @@ final class ChallengeService implements Listener {
                                                     .withDirectEntity(actor)
                                                     .withCausingEntity(actor)
                                                     .build();
-                                    victim.damage(p.damage(), source);
+                                    victim.damage(a.damage(), source);
                                 } catch (RuntimeException | LinkageError ex) {
                                     warn(a, "战斗异常，重置为等待状态", ex);
                                     a.round.reset(false);
@@ -472,13 +508,38 @@ final class ChallengeService implements Listener {
         return true;
     }
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void track(io.papermc.paper.event.player.PlayerTrackEntityEvent e) {
+        if (wings.isEmpty() || !(e.getEntity() instanceof Mannequin m)) return;
+        var a = assigned.get(m.getUniqueId());
+        if (a != null && wings.containsKey(a.cfg.id())) displayLater(m, a, e.getPlayer());
+    }
+
+    private void displayLater(LivingEntity m, Encounter a, Player single) {
+        m.getScheduler()
+                .runDelayed(
+                        plugin,
+                        t -> {
+                            if (actors.get(a) != m || !m.isValid() || !a.locked()) return;
+                            for (Player viewer :
+                                    (single == null ? m.getTrackedBy() : Set.of(single)))
+                                if (Bukkit.isOwnedByCurrentRegion(viewer)
+                                        && viewer.isOnline()
+                                        && m.isTrackedBy(viewer))
+                                    viewer.sendEquipmentChange(
+                                            m, EquipmentSlot.CHEST, wings.get(a.cfg.id()));
+                        },
+                        null,
+                        2);
+    }
+
     private static void restore(Encounter a, LivingEntity actor) {
         actor.setInvulnerable(true);
         actor.setSilent(true);
         actor.setFireTicks(0);
         for (var effect : actor.getActivePotionEffects())
             actor.removePotionEffect(effect.getType());
-        actor.setHealth(a.cfg.hp());
+        actor.setHealth(a.health(false));
         if (actor instanceof Mannequin npc) npc.setDescription(Component.text("右键交谈"));
     }
 
@@ -615,6 +676,8 @@ final class ChallengeService implements Listener {
 
     static String recallHint(Encounter a) {
         if (a.remaining() == 0) return a.quota() + "。本场地无法继续复召。";
+        if (!a.cfg.rules().costs().isEmpty())
+            return a.quota() + " · " + a.progress() + " · /rschallenge recall";
         return a.quota()
                 + "。主手持 "
                 + a.cfg.amount()
@@ -646,6 +709,18 @@ final class ChallengeService implements Listener {
         prompts.remove(e.getPlayer().getUniqueId());
     }
 
+    boolean offer(PlayerInteractEvent e, Block b) {
+        if (empty()) return false;
+        var a = at(b.getLocation());
+        if (a == null
+                || !a.canRecall()
+                || a.cfg.rules().costs().isEmpty()
+                || !a.center.equals(new Point(b.getX(), b.getY() + 1, b.getZ()))) return false;
+        e.setCancelled(true);
+        if (e.getHand() == EquipmentSlot.HAND) recall(e.getPlayer(), a);
+        return true;
+    }
+
     private void recall(Player p, Encounter a) {
         if (!validPlayer(p)
                 || !current(a)
@@ -665,6 +740,39 @@ final class ChallengeService implements Listener {
                 return;
             }
             ItemStack item = p.getInventory().getItemInMainHand().clone();
+            if (!a.cfg.rules().costs().isEmpty()) {
+                String material = item.getType().name();
+                int n = a.take(material, item.getAmount());
+                if (n <= 0 || !item.isSimilar(new ItemStack(item.getType()))) {
+                    p.sendMessage(recallHint(a));
+                    return;
+                }
+                boolean full = a.completes(material, n), paid = false;
+                try {
+                    if (full && !spawn(a, p.getWorld())) {
+                        p.sendMessage("Not enough room / 中心空间不足");
+                        return;
+                    }
+                    if (!item.equals(p.getInventory().getItemInMainHand()))
+                        throw new IllegalStateException("Hand changed");
+                    var rest = item.clone();
+                    rest.setAmount(item.getAmount() - n);
+                    p.getInventory().setItemInMainHand(rest.getAmount() == 0 ? null : rest);
+                    paid = true;
+                    a.deposit(dir, material, n);
+                } catch (IOException | RuntimeException | LinkageError ex) {
+                    if (paid) p.getInventory().setItemInMainHand(item);
+                    var actor = actors.get(a);
+                    if (full && actor != null && Bukkit.isOwnedByCurrentRegion(actor))
+                        actor.remove();
+                    warn(a, "Contribution failed / 复召失败", ex);
+                    p.sendMessage("Payment cancelled / 本次投入已取消");
+                    return;
+                }
+                if (full) recalled(p, a);
+                else p.sendMessage(a.progress());
+                return;
+            }
             if (!item.isSimilar(new ItemStack(Material.valueOf(a.cfg.cost())))
                     || item.getAmount() < a.cfg.amount()) {
                 p.sendMessage("主手需要未改名的原版 " + a.cfg.cost() + " × " + a.cfg.amount());
@@ -691,8 +799,14 @@ final class ChallengeService implements Listener {
                 p.sendMessage("复召失败，请联系管理员。");
                 return;
             }
-            p.sendMessage("已复召，请右键首领交谈。核心箱不会补货。" + a.quota());
+            recalled(p, a);
         }
+    }
+
+    private void recalled(Player p, Encounter a) {
+        var line = a.draw("recall", a.cfg.rules().recalls());
+        if (!line.isEmpty()) scene(a, p.getUniqueId(), voice(a.cfg, p.getName(), line));
+        p.sendMessage("已复召，请右键首领交谈。核心箱不会补货。" + a.quota());
     }
 
     static Component defeatMessage(String player, String boss) {
@@ -799,12 +913,21 @@ final class ChallengeService implements Listener {
         if (a == null) return;
         if (a.round.phase != ACTIVE) {
             e.setCancelled(true);
-            e.setReviveHealth(a.cfg.hp());
+            e.setReviveHealth(a.health(false));
             return;
         }
         e.getDrops().clear();
         e.setDroppedExp(0);
         e.getDrops().add(new ItemStack(Material.valueOf(a.cfg.reward()), a.cfg.quantity()));
+        long round = a.used() + 1;
+        var rng = ThreadLocalRandom.current();
+        for (var x : a.cfg.rules().prizes())
+            if (round >= x.from() && round <= x.until() && rng.nextDouble() < x.chance())
+                e.getDrops()
+                        .add(
+                                new ItemStack(
+                                        Material.valueOf(x.type()),
+                                        rng.nextInt(x.min(), x.max() + 1)));
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -837,7 +960,12 @@ final class ChallengeService implements Listener {
                     a,
                     speaker,
                     Component.text(
-                            "已击败 " + a.cfg.name() + "，场地和核心箱已解锁。" + recallHint(a),
+                            "已击败 "
+                                    + a.cfg.name()
+                                    + (a.protect()
+                                            ? "，累计胜场 / Wins " + a.wins() + " · "
+                                            : "，场地和核心箱已解锁。")
+                                    + recallHint(a),
                             NamedTextColor.GOLD));
         lastGreeting.remove(a);
     }

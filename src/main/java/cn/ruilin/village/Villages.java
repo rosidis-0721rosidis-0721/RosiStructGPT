@@ -115,7 +115,7 @@ public final class Villages extends JavaPlugin {
                                 return;
                             }
                             sender.sendMessage(
-                                    "Format 1 · "
+                                    "Format 1 + 2 · "
                                             + contentVersionsV1()
                                             + " · "
                                             + (boot.content().recovered

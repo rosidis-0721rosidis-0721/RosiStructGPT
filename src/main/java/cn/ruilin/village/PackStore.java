@@ -14,7 +14,13 @@ import java.util.zip.*;
 final class PackStore {
     static final int MB = 1024 * 1024, TOTAL = 64 * MB;
     static final String ID = "[a-z][a-z0-9_]{0,31}:[a-z][a-z0-9_]{0,31}";
-    static final String ENTRY = "pack[.]yml|templates/[a-z][a-z0-9_]{0,47}[.]nbt";
+    static final String ENTRY =
+            "pack[.]yml|templates/[a-z][a-z0-9_]{0,47}[.]nbt|data/[a-z][a-z0-9_]{0,31}/(?:structure/(?:[a-z0-9_]+/){0,5}[a-z0-9_]+[.]nbt|(?:worldgen/(?:structure|structure_set|template_pool)|loot_table/chests)/(?:[a-z0-9_]+/){0,5}[a-z0-9_]+[.]json)";
+
+    private static boolean directory(String key) {
+        return key.equals("templates") || key.matches("data(?:/[a-z0-9_]+){0,9}");
+    }
+
     final Path home, inbox, overrides, state;
 
     PackStore(Path home) {
@@ -93,12 +99,14 @@ final class PackStore {
         require(!Files.isSymbolicLink(path), "不允许符号链接");
         var contents = new TreeMap<String, byte[]>();
         if (Files.isDirectory(path)) {
-            try (var stream = Files.walk(path, 3)) {
-                for (Path file : stream.limit(132).toList()) {
+            try (var stream = Files.walk(path, 12)) {
+                var paths = stream.limit(257).toList();
+                require(paths.size() <= 256, "目录条目超限");
+                for (Path file : paths) {
                     if (file.equals(path)) continue;
                     String name = path.relativize(file).toString().replace(File.separatorChar, '/');
-                    if (name.equals("templates")
-                            && Files.isDirectory(file, LinkOption.NOFOLLOW_LINKS)) continue;
+                    if (directory(name) && Files.isDirectory(file, LinkOption.NOFOLLOW_LINKS))
+                        continue;
                     require(Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS), "非法文件 " + name);
                     try (var in = Files.newInputStream(file)) {
                         add(contents, name, in);
@@ -112,9 +120,11 @@ final class PackStore {
                             && Files.size(path) <= TOTAL,
                     "只接受目录或 ZIP");
             try (var archive = new ZipFile(path.toFile())) {
-                require(archive.size() <= 130, "ZIP 文件数量超限");
+                require(archive.size() <= 256, "ZIP 文件数量超限");
                 for (var e : Collections.list(archive.entries())) {
-                    if (e.isDirectory() && e.getName().equals("templates/")) continue;
+                    if (e.isDirectory()
+                            && directory(e.getName().substring(0, e.getName().length() - 1)))
+                        continue;
                     try (var in = archive.getInputStream(e)) {
                         add(contents, e.getName(), in);
                     }
@@ -128,7 +138,10 @@ final class PackStore {
         require(files.containsKey("pack.yml"), "包根目录缺少 pack.yml");
         var m = VillageBootstrap.parse(new String(files.get("pack.yml"), StandardCharsets.UTF_8));
         fields(m, "format id version authors license requires structures");
-        require(Integer.valueOf(1).equals(m.get("format")), "仅支持 format: 1");
+        require(
+                Integer.valueOf(1).equals(m.get("format"))
+                        || Integer.valueOf(2).equals(m.get("format")),
+                "只支持格式 1、2");
         String id = string(m.get("id"), "id"), v = string(m.get("version"), "version");
         require(
                 id.matches(ID)
@@ -136,6 +149,13 @@ final class PackStore {
                                 .contains(id.split(":")[0]),
                 "无效或保留 ID " + id);
         version(v);
+        String base =
+                Integer.valueOf(2).equals(m.get("format"))
+                        ? "data/" + id.split(":")[0] + "/"
+                        : "templates/";
+        require(
+                files.keySet().stream().allMatch(k -> k.equals("pack.yml") || k.startsWith(base)),
+                "模板类型或命名空间不符 " + id);
         require(m.get("authors") instanceof List<?> a && !a.isEmpty() && a.size() <= 32, "缺少作者列表");
         for (Object a : (List<?>) m.get("authors")) string(a, "authors");
         string(m.get("license"), "license");

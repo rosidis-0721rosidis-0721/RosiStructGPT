@@ -17,7 +17,7 @@ final class Composer {
     static final String BASE = "data/ruilin/";
     static final String META =
             """
-{"pack":{"pack_format":94,"min_format":[94,1],"max_format":[94,1],"description":"RosiStructGPT 1.7.0 | Minecraft Java 1.21.11"}}
+{"pack":{"pack_format":94,"min_format":[94,1],"max_format":[94,1],"description":"RosiStructGPT 1.9.1 | Minecraft Java 1.21.11"}}
 """;
     private static final String HOUSE =
             """

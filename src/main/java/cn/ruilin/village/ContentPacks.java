@@ -11,7 +11,7 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.zip.*;
 
-/** Format 1. No loose datapack code or arbitrary file paths. */
+/** Manifest formats 1 and 2. No loose datapack code or arbitrary file paths. */
 final class ContentPacks {
     final Map<String, Source> sources;
     final Map<String, byte[]> resources = new TreeMap<>();
@@ -67,6 +67,10 @@ final class ContentPacks {
             try {
                 var structures = map(p.manifest().get("structures"), "structures");
                 require(!structures.isEmpty() && structures.size() <= 64, "每包 1 到 64 个建筑");
+                if (Integer.valueOf(2).equals(p.manifest().get("format"))) {
+                    NativePack.read(this, p, structures);
+                    continue;
+                }
                 for (var row : structures.entrySet()) {
                     String id = p.id().split(":")[0] + ":" + row.getKey();
                     require(id.matches(ID) && ids.add(id) && ids.size() <= 512, "重复或非法内容 ID " + id);
@@ -149,7 +153,7 @@ final class ContentPacks {
         require(resources.putIfAbsent(path, bytes) == null, "资源路径冲突 " + path);
     }
 
-    private static void known(Class<?> type, String name) {
+    static void known(Class<?> type, String name) {
         try {
             var field = type.getField(name.toUpperCase(Locale.ROOT));
             require(type.isAssignableFrom(field.getType()), "原版资源类型错误 " + name);
@@ -166,8 +170,7 @@ final class ContentPacks {
         return Composer.integer(m.getOrDefault(k, def), lo, hi, k);
     }
 
-    private static Map<String, Object> page(
-            Map<String, Object> node, String fallback, String icon) {
+    static Map<String, Object> page(Map<String, Object> node, String fallback, String icon) {
         var page = map(node.getOrDefault("journal", Map.of()), "journal");
         fields(page, "name where icon section dimensions story rules loot secret unlock price");
         if (page.containsKey("price")) {
@@ -291,11 +294,7 @@ final class ContentPacks {
             require(b.get("at") instanceof List<?> pos && pos.size() == 3, "首领需要 at: [x,y,z]");
             at = (List<?>) b.get("at");
             var cfg = map(b.get("profile"), "profile");
-            fields(
-                    cfg,
-                    "name appearance skin mode dialogue reply max-revivals start-lines defeat-lines"
-                        + " accept decline countdown reset-seconds radius below above core health"
-                        + " damage interval-ticks cost amount reward quantity");
+            Rules.validateFields(cfg);
             var profile = Encounter.Profile.read(boss, cfg);
             for (String type : List.of(profile.cost(), profile.reward())) {
                 require(!type.contains("BANNER_PATTERN") && !type.equals("AIR"), "奖励或材料无效");
