@@ -393,8 +393,13 @@ final class ChallengeService implements Listener {
                                         actor.setSilent(false);
                                         if (actor instanceof Mannequin npc)
                                             npc.setDescription(Component.text("战斗中"));
-                                        for (Player player : players)
+                                        String opening = a.chooseLine(false);
+                                        for (Player player : players) {
                                             player.sendMessage("挑战开始 · " + p.name());
+                                            if (!opening.isEmpty())
+                                                player.sendMessage(
+                                                        voice(p, player.getName(), opening));
+                                        }
                                         attack = 0;
                                     }
                                     if (players.isEmpty()) return;
@@ -436,7 +441,13 @@ final class ChallengeService implements Listener {
                                                     0);
                                     }
                                     actor.swingMainHand();
-                                    victim.damage(p.damage(), actor);
+                                    var source =
+                                            org.bukkit.damage.DamageSource.builder(
+                                                            org.bukkit.damage.DamageType.MOB_ATTACK)
+                                                    .withDirectEntity(actor)
+                                                    .withCausingEntity(actor)
+                                                    .build();
+                                    victim.damage(p.damage(), source);
                                 } catch (RuntimeException | LinkageError ex) {
                                     warn(a, "战斗异常，重置为等待状态", ex);
                                     a.round.reset(false);
@@ -673,6 +684,30 @@ final class ChallengeService implements Listener {
         }
     }
 
+    static Component defeatMessage(String player, String boss) {
+        return Component.text(player)
+                .append(Component.text(" 被 "))
+                .append(Component.text(boss, NamedTextColor.LIGHT_PURPLE))
+                .append(Component.text(" 击杀了"));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void playerDeath(PlayerDeathEvent event) {
+        if (event.deathMessage() == null || !event.getShowDeathMessages()) return;
+        var source = event.getDamageSource();
+        var cause = source.getCausingEntity();
+        var direct = source.getDirectEntity();
+        Encounter owner = cause == null ? null : assigned.get(cause.getUniqueId());
+        if (owner == null && direct != null) owner = assigned.get(direct.getUniqueId());
+        if (owner == null
+                && direct instanceof Projectile shot
+                && Bukkit.isOwnedByCurrentRegion(shot)
+                && shot.getShooter() instanceof Entity shooter)
+            owner = assigned.get(shooter.getUniqueId());
+        if (owner != null)
+            event.deathMessage(defeatMessage(event.getEntity().getName(), owner.cfg.name()));
+    }
+
     private boolean managed(Entity e) {
         return assigned.containsKey(e.getUniqueId());
     }
@@ -773,6 +808,17 @@ final class ChallengeService implements Listener {
             } catch (IOException ex) {
                 warn(a, "无法保存胜利，场地保持保护", ex);
                 return;
+            }
+        }
+        if (speaker != null) {
+            String farewell = a.chooseLine(true);
+            if (!farewell.isEmpty()) {
+                Player killer = e.getEntity().getKiller();
+                String name =
+                        killer != null && Bukkit.isOwnedByCurrentRegion(killer)
+                                ? killer.getName()
+                                : "";
+                scene(a, speaker, voice(a.cfg, name, farewell));
             }
         }
         if (speaker != null)

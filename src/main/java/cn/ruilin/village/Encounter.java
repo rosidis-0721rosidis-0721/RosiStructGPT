@@ -47,6 +47,8 @@ final class Encounter {
             String skin,
             Mode mode,
             List<String> dialogue,
+            List<String> openings,
+            List<String> defeats,
             String reply,
             int maxRevivals,
             String yes,
@@ -76,12 +78,12 @@ final class Encounter {
 
         static List<String> lines(Object value) {
             var lines = value instanceof List<?> list ? list : List.of(value);
-            require(!lines.isEmpty() && lines.size() <= 8, "dialogue 需要 1 到 8 段文字");
+            require(!lines.isEmpty() && lines.size() <= 8, "对话字段需要 1 到 8 段文字");
             var out = new ArrayList<String>();
             for (var line : lines) {
                 require(
                         line instanceof String text && !text.isBlank() && text.length() <= 900,
-                        "dialogue 需要有效文字");
+                        "对话字段需要有效文字");
                 out.add((String) line);
             }
             return List.copyOf(out);
@@ -123,6 +125,12 @@ final class Encounter {
                     skin,
                     Mode.valueOf(text(c, "mode", "PUBLIC")),
                     lines(c.getOrDefault("dialogue", "准备开启挑战吗？")),
+                    c.containsKey("start-lines")
+                            ? lines(c.get("start-lines")).stream().distinct().toList()
+                            : List.of(),
+                    c.containsKey("defeat-lines")
+                            ? lines(c.get("defeat-lines")).stream().distinct().toList()
+                            : List.of(),
                     text(c, "reply", "好，{player}。准备迎战！"),
                     num(c, "max-revivals", 0, -1, Integer.MAX_VALUE),
                     text(c, "accept", "接受挑战"),
@@ -219,6 +227,19 @@ final class Encounter {
         return world.equals(viewerWorld)
                 && contains(location.x, location.y, location.z)
                 && (cfg.mode != Mode.SOLO || viewer.equals(speaker));
+    }
+
+    private String lastStart, lastDefeat;
+
+    synchronized String chooseLine(boolean victory) {
+        var pool = new ArrayList<>(victory ? cfg.defeats() : cfg.openings());
+        if (pool.isEmpty()) return "";
+        if (pool.size() > 1) pool.remove(victory ? lastDefeat : lastStart);
+        String line =
+                pool.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(pool.size()));
+        if (victory) lastDefeat = line;
+        else lastStart = line;
+        return line;
     }
 
     private volatile long revivals;
