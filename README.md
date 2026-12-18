@@ -4,11 +4,21 @@
 
 **Let players discover each other’s builds as they explore the world.**
 
-v1.5.0 · Minecraft Java Edition **1.21.11** · Java **21** · Paper / Folia · [MIT](LICENSE) · **Rosidis/罗西迪斯**
+v1.6.0 · Minecraft Java Edition **1.21.11** · Java **21** · Paper / Folia · [MIT](LICENSE) · **Rosidis/罗西迪斯**
 
 **主要制作人 / Main creators:** Rosidis/罗西迪斯 · ChatGPT（AI 协作开发 / AI-assisted development）
 
 [项目初衷 / Motivation](#why) · [安装 / Installation](#install) · [导入住宅 / Import a house](#house) · [配置 / Configuration](#settings) · [多模块结构 / Modular structures](#modules) · [验证 / Verification](#verify) · [构建 / Build](#build)
+
+## 1.6.0 更新 / Changes in 1.6.0
+
+[下载 JAR / Download](https://github.com/rosidis-0721rosidis-0721/RosiStructGPT/releases/tag/v1.6.0) · [交互首领 / Encounters](#encounters) · [图鉴联动 / Journal integration](#journal)
+
+| 中文 | English |
+|---|---|
+| 增加可选的交互首领、个人确认、场地保护、胜利记录和每个场地独立的复召上限。 | Optional encounters add personal confirmations, area protection, saved victories and per-site recall limits. |
+| 新增只读接口 `codexEntries()` 和 `codexBoss(LivingEntity)`，供 RosiCodex 在同一服务器同步建筑资料和识别首领。 | Two read-only methods, `codexEntries()` and `codexBoss(LivingEntity)`, let RosiCodex import structure metadata and identify bosses on the same server. |
+| 保留 1.5.0 的目录、入口和结构包格式。公开版不附带建筑、皮肤、首领预设或存档。 | Version 1.5.0 paths, entrance settings and module layouts are unchanged. The public edition includes no buildings, skins, boss presets or saves. |
 
 <a id="why"></a>
 
@@ -49,8 +59,8 @@ House mode adds templates to the vanilla plains village house pool. The same tem
 | 服务端 / Server | 面向支持 Paper 数据包发现 API 的 Paper、Folia 及兼容分支。项目源于 Lophine，具体分支构建需自行验证 | Targets Paper, Folia, and forks that support Paper’s data pack discovery API. The project began on Lophine. Verify compatibility with your specific server build. |
 | CraftEngine | 可选。自定义内容适配 26.9.2，并需要对应的内容包 | Optional. Custom content targets 26.9.2 and requires the corresponding content packs |
 
-1. 备份世界并停服，将 `RosiStructGPT-1.5.0.jar` 放入 `plugins/`。同一时间只安装一个版本。  
-   Back up the world, stop the server, and place `RosiStructGPT-1.5.0.jar` in `plugins/`. Keep only one version of the plugin in that directory.
+1. 备份世界并停服，将 `RosiStructGPT-1.6.0.jar` 放入 `plugins/`。同一时间只安装一个版本。  
+   Back up the world, stop the server, and place `RosiStructGPT-1.6.0.jar` in `plugins/`. Keep only one version of the plugin in that directory.
 2. 启动服务器，在控制台执行 `rosistructgpt`。全新安装应显示「就绪，暂无启用的结构」。  
    Start the server and run `rosistructgpt` in the console. A fresh installation should report “Ready. No structures are enabled.”
 3. 停服后按下面的步骤添加内容。每次增删模板或修改配置后都要完整重启。插件会自动注册生成的数据包，手动复制到世界的 `datapacks/` 目录会造成重复。  
@@ -210,6 +220,56 @@ If you already have a vanilla jigsaw structure pack, place its extracted `data/`
 
 `**/` represents optional subdirectories. The plugin merges these files into one data pack, preserving their paths. Verify the JSON references and the block IDs in your templates. Entrance conversion, CE block remapping, and chest settings apply only to `buildings/`. Duplicate resource paths cause the build to fail. House mode manages the vanilla plains house pool.
 
+<a id="encounters"></a>
+
+## 交互首领 / Interactive encounters
+
+默认文件 `plugins/rosidis/encounters.yml` 只有空的 `profiles: {}`。需要交互时，替换以下占位符后完整重启。模板 ID 由 1 至 32 个小写字母、数字或下划线组成。
+
+The default file, `plugins/rosidis/encounters.yml`, contains an empty `profiles: {}` map. To enable encounters, replace the placeholders below and restart the server. Use 1 to 32 lowercase letters, digits or underscores for each profile ID.
+
+```yaml
+profiles:
+  <profile_id>:
+    name: "<display name>"
+    appearance: MANNEQUIN
+    mode: JOIN
+    dialogue: ["<opening line>"]
+    reply: "<reply to {player}>"
+    countdown: 5
+    reset-seconds: 30
+    max-revivals: 0
+```
+
+| 字段 / Field | 中文 | English |
+|---|---|---|
+| `mode` | `SOLO` 仅首位确认者，`JOIN` 每人自行确认，`PUBLIC` 开战后场内生存及冒险玩家均可参与。 | `SOLO` admits the first player to confirm. `JOIN` requires individual consent. `PUBLIC` includes survival and adventure players in the area once the fight starts. |
+| `appearance` | 可选 `MANNEQUIN`、`HUSK`、`SKELETON`、`WITHER_SKELETON`、`ZOMBIE`、`VINDICATOR`、`PILLAGER`。 | Choose any of the seven entity types listed on the left. |
+| `health` / `damage` / `interval-ticks` | 生命、基础伤害和攻击间隔默认 180、9、40 刻。 | Health, base damage and attack interval default to 180, 9 and 40 ticks respectively. |
+| `radius` / `below` / `above` | 中心向 X、Z 两侧及下方、上方扩展的方块数，默认 10、3、8。 | Horizontal extent along each axis, depth below the center and height above it. Defaults are 10, 3 and 8 blocks. |
+| `max-revivals` | 0 禁用复召，正数为上限，−1 不限次数。 | Use 0 to disable recalls, a positive integer to cap them or −1 for unlimited recalls. |
+| `cost` / `amount` / `reward` / `quantity` | 复召材料和数量、击败奖励和数量。使用原版 Material 名称。 | Recall material and count, followed by the victory reward and count. Use vanilla Material names. |
+
+1. 管理员需要 OP 或 `rosistructgpt.arena.admin`。站在场地中心，确保脚部起有三格空间，执行 `/rosistructgpt arena create <profile_id>`。这会登记和保护已有场地。也可在自备的原版结构包内加入带 `rosistructgpt.arena.<profile_id>` 标签的 marker 实体。  
+   Operators and users with `rosistructgpt.arena.admin` can stand at the intended center with three clear blocks starting at their feet and run `/rosistructgpt arena create <profile_id>`. This registers and protects an existing area. Alternatively, include a marker entity tagged `rosistructgpt.arena.<profile_id>` in your own vanilla structure pack.
+2. 玩家右键首领或在 6 格内执行 `/rschallenge`，点击个人聊天选项。胜利后保护解除。若允许复召，在中心 5 格内主手持足额普通材料，执行 `/rschallenge recall`。已开启的箱子不会补货。  
+   Right-click the boss or use `/rschallenge` within six blocks and select a personal chat option. Victory releases protection. If recalls are enabled, hold the required plain items in your main hand within five blocks of the center and run `/rschallenge recall`. Opened chests do not refill.
+3. 在场内执行 `/rosistructgpt arena info` 检查状态。将 `info` 换成 `core` 或 `uncore` 标记或取消标记瞄准的容器，`reset` 重置未完成的战斗，`limit <数字|default>` 设置次数上限，`remove confirm` 删除登记和保护。备份 `plugins/rosidis/encounters/sites/`，保持已有记录引用的模板 ID 不变。  
+   In the area, run `/rosistructgpt arena info` to check status. Replace `info` with `core` or `uncore` to mark or unmark a targeted container, `reset` to reset an unfinished fight, `limit <number|default>` to set a local cap, or `remove confirm` to delete the registration and protection. Back up `plugins/rosidis/encounters/sites/` and preserve profile IDs referenced by saved sites.
+
+<a id="journal"></a>
+
+## 与 RosiCodex 联动 / Connecting RosiCodex
+
+1. 安装本版和 [RosiCodex 0.3.0](https://github.com/rosidis-0721rosidis-0721/RosiCodex/releases/tag/v0.3.0)，在 `plugins/RosiCodex/catalog.yml` 保留 `auto-sync: true`。两款插件都可以独立运行。  
+   Install this release alongside [RosiCodex 0.3.0](https://github.com/rosidis-0721rosidis-0721/RosiCodex/releases/tag/v0.3.0). Keep `auto-sync: true` in `plugins/RosiCodex/catalog.yml`. Either plugin can also run independently.
+2. 添加启用的住宅或含 `worldgen/structure/*.json` 的模块，完整重启后在控制台运行 `rosistructgpt` 和 `rosicodex status`。游戏内用 `/codex` 浏览。单独的 NBT、模板池或群系标签不会各自创建条目。  
+   Add an enabled house or a module with a `worldgen/structure/*.json` definition, restart and run `rosistructgpt` and `rosicodex status` in the console. Browse with `/codex`. NBT files, template pools and biome tags alone do not create entries.
+3. 在 `building.yml` 中可选填 `codex-name`、`codex-where`、`codex-rules`、`codex-story`、`codex-loot` 和 `codex-secret`。设置 `codex: false` 可排除该住宅。手写的相同条目 ID、结构键或箱子战利品表优先。仅加入村庄的房屋可通过专属箱子战利品表或管理员登记识别。  
+   Optional `building.yml` fields are `codex-name`, `codex-where`, `codex-rules`, `codex-story`, `codex-loot` and `codex-secret`. Set `codex: false` to exclude a house. Matching manual IDs, structure keys or chest loot tables take priority. Village-only houses can be detected through a dedicated chest loot table or manual registration.
+4. 为图鉴中的手写建筑条目配置首领时，设置 `detect: "encounter:<profile_id>"` 并将 `parent` 指向手写的建筑 ID。同步只在本服内存中进行，不上传建筑、坐标或玩家记录。  
+   To associate a boss with a manually defined journal entry, set `detect: "encounter:<profile_id>"` and point `parent` to the manual structure ID. Sync runs locally in memory. It never uploads builds, coordinates or player records.
+
 <a id="verify"></a>
 
 ## 验证与排查 / Verification and troubleshooting
@@ -221,9 +281,9 @@ If you already have a vanilla jigsaw structure pack, place its extracted `data/`
 | 查找独立生成的示例住宅 / Locate the example house as a standalone structure | `/minecraft:locate structure ruilin:plains_home` |
 | 手动放置该独立结构，会改动当前位置的方块 / Place the standalone structure manually, changing blocks at your location | `/minecraft:place structure ruilin:plains_home ~ ~ ~` |
 
-游戏内状态查询需要 OP、`rosistructgpt.status` 或旧权限 `ruilinvillages.status`。原版指令遵循服务器自身的权限设置。示例中的 `home` 对应建筑目录名，后两条指令要求该住宅已启用 `independent: true`。
+游戏内状态查询需要 OP、`rosistructgpt.status`、`rosistructgpt.arena.admin` 或旧权限 `ruilinvillages.status`。原版指令遵循服务器自身的权限设置。示例中的 `home` 对应建筑目录名，后两条指令要求该住宅已启用 `independent: true`。
 
-The in-game status command requires operator access, `rosistructgpt.status`, or the legacy permission `ruilinvillages.status`. Vanilla commands use the server’s own permission settings. Replace `home` with your directory name. The last two commands require `independent: true` for that house.
+The in-game status command requires operator access, `rosistructgpt.status`, `rosistructgpt.arena.admin`, or the legacy permission `ruilinvillages.status`. Vanilla commands use the server’s own permission settings. Replace `home` with your directory name. The last two commands require `independent: true` for that house.
 
 - **已加载但找不到 / Loaded, but no result**  
   检查独立生成开关，前往尚未生成的平原区域。村庄住宅由道路连接点抽取，单个村庄可能没有选中你的模板。  
@@ -246,9 +306,9 @@ With JDK 21 and Maven 3.9, run the following command in the directory containing
 mvn clean verify
 ```
 
-构建产物为 `target/RosiStructGPT-1.5.0.jar`。Maven 会下载编译和测试依赖，包括可选集成所需的 CraftEngine API。运行时只使用原版内容的服务器可以单独安装本插件。
+构建产物为 `target/RosiStructGPT-1.6.0.jar`。Maven 会下载编译和测试依赖，包括可选集成所需的 CraftEngine API。运行时只使用原版内容的服务器可以单独安装本插件。
 
-The build produces `target/RosiStructGPT-1.5.0.jar`. Maven downloads the build and test dependencies, including the CraftEngine API for the optional integration. Servers using only vanilla content can run this plugin on its own.
+The build produces `target/RosiStructGPT-1.6.0.jar`. Maven downloads the build and test dependencies, including the CraftEngine API for the optional integration. Servers using only vanilla content can run this plugin on its own.
 
 ## 许可证与参考资料 / License and references
 
