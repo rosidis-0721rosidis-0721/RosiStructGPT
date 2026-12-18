@@ -4,21 +4,21 @@
 
 **Let players discover each other’s builds as they explore the world.**
 
-v1.6.0 · Minecraft Java Edition **1.21.11** · Java **21** · Paper / Folia · [MIT](LICENSE) · **Rosidis/罗西迪斯**
+v1.6.1 · Minecraft Java Edition **1.21.11** · Java **21** · Paper / Folia · [MIT](LICENSE) · **Rosidis/罗西迪斯**
 
-**主要制作人 / Main creators:** Rosidis/罗西迪斯 · ChatGPT（AI 协作开发 / AI-assisted development）
+**主要制作人 / Main creators**  Rosidis/罗西迪斯 · ChatGPT（AI 协作开发 / AI-assisted development）
 
 [项目初衷 / Motivation](#why) · [安装 / Installation](#install) · [导入住宅 / Import a house](#house) · [配置 / Configuration](#settings) · [多模块结构 / Modular structures](#modules) · [验证 / Verification](#verify) · [构建 / Build](#build)
 
-## 1.6.0 更新 / Changes in 1.6.0
+## 1.6.1 更新 / Changes in 1.6.1
 
-[下载 JAR / Download](https://github.com/rosidis-0721rosidis-0721/RosiStructGPT/releases/tag/v1.6.0) · [交互首领 / Encounters](#encounters) · [图鉴联动 / Journal integration](#journal)
+[下载 JAR / Download](https://github.com/rosidis-0721rosidis-0721/RosiStructGPT/releases/tag/v1.6.1) · [交互首领 / Encounters](#encounters) · [图鉴联动 / Journal integration](#journal)
 
 | 中文 | English |
 |---|---|
-| 增加可选的交互首领、个人确认、场地保护、胜利记录和每个场地独立的复召上限。 | Optional encounters add personal confirmations, area protection, saved victories and per-site recall limits. |
-| 新增只读接口 `codexEntries()` 和 `codexBoss(LivingEntity)`，供 RosiCodex 在同一服务器同步建筑资料和识别首领。 | Two read-only methods, `codexEntries()` and `codexBoss(LivingEntity)`, let RosiCodex import structure metadata and identify bosses on the same server. |
-| 保留 1.5.0 的目录、入口和结构包格式。公开版不附带建筑、皮肤、首领预设或存档。 | Version 1.5.0 paths, entrance settings and module layouts are unchanged. The public edition includes no buildings, skins, boss presets or saves. |
+| 修复交互首领的击杀提示。玩家受到致命攻击时，死亡消息使用配置的首领名称，兼容玩家模型和生物外观。 | Fatal hits by an encounter boss now use its configured name in player death messages for both mannequin and mob appearances. |
+| 新增可选开战和战败语录。每处场地分别抽取台词，存在多个不同选项时避免连续重复。 | Optional opening and defeat lines are selected per site. Consecutive repeats are avoided when there are multiple distinct choices. |
+| 沿用 1.6.0 的目录和配置。只需替换 JAR 并完整重启。未配置语录时保留原有行为。 | Keep the 1.6.0 folders and configuration. Replace the JAR and restart the server. Existing dialogue works unchanged when the new fields are absent. |
 
 <a id="why"></a>
 
@@ -59,8 +59,8 @@ House mode adds templates to the vanilla plains village house pool. The same tem
 | 服务端 / Server | 面向支持 Paper 数据包发现 API 的 Paper、Folia 及兼容分支。项目源于 Lophine，具体分支构建需自行验证 | Targets Paper, Folia, and forks that support Paper’s data pack discovery API. The project began on Lophine. Verify compatibility with your specific server build. |
 | CraftEngine | 可选。自定义内容适配 26.9.2，并需要对应的内容包 | Optional. Custom content targets 26.9.2 and requires the corresponding content packs |
 
-1. 备份世界并停服，将 `RosiStructGPT-1.6.0.jar` 放入 `plugins/`。同一时间只安装一个版本。  
-   Back up the world, stop the server, and place `RosiStructGPT-1.6.0.jar` in `plugins/`. Keep only one version of the plugin in that directory.
+1. 备份世界并停服，将 `RosiStructGPT-1.6.1.jar` 放入 `plugins/`。同一时间只安装一个版本。  
+   Back up the world, stop the server, and place `RosiStructGPT-1.6.1.jar` in `plugins/`. Keep only one version of the plugin in that directory.
 2. 启动服务器，在控制台执行 `rosistructgpt`。全新安装应显示「就绪，暂无启用的结构」。  
    Start the server and run `rosistructgpt` in the console. A fresh installation should report “Ready. No structures are enabled.”
 3. 停服后按下面的步骤添加内容。每次增删模板或修改配置后都要完整重启。插件会自动注册生成的数据包，手动复制到世界的 `datapacks/` 目录会造成重复。  
@@ -236,6 +236,8 @@ profiles:
     mode: JOIN
     dialogue: ["<opening line>"]
     reply: "<reply to {player}>"
+    start-lines: ["<opening A>", "<opening B>"]
+    defeat-lines: ["<defeat A>", "<defeat B>"]
     countdown: 5
     reset-seconds: 30
     max-revivals: 0
@@ -243,6 +245,8 @@ profiles:
 
 | 字段 / Field | 中文 | English |
 |---|---|---|
+| `start-lines` / `defeat-lines` | 可选。分别在开战和首领战败时抽取一句。每项支持 1 至 8 句，`{boss}` 代入首领名。原 `dialogue` 仍按顺序显示。 | Optional. One line is selected at the start of combat and one when the boss falls. Each list accepts 1–8 lines. Use `{boss}` for the boss name. The original `dialogue` still plays in order. |
+| `countdown` | 报名倒计时为 1 至 60 秒，默认 5 秒。 | The registration countdown accepts 1–60 seconds and defaults to 5. |
 | `mode` | `SOLO` 仅首位确认者，`JOIN` 每人自行确认，`PUBLIC` 开战后场内生存及冒险玩家均可参与。 | `SOLO` admits the first player to confirm. `JOIN` requires individual consent. `PUBLIC` includes survival and adventure players in the area once the fight starts. |
 | `appearance` | 可选 `MANNEQUIN`、`HUSK`、`SKELETON`、`WITHER_SKELETON`、`ZOMBIE`、`VINDICATOR`、`PILLAGER`。 | Choose any of the seven entity types listed on the left. |
 | `health` / `damage` / `interval-ticks` | 生命、基础伤害和攻击间隔默认 180、9、40 刻。 | Health, base damage and attack interval default to 180, 9 and 40 ticks respectively. |
@@ -257,12 +261,16 @@ profiles:
 3. 在场内执行 `/rosistructgpt arena info` 检查状态。将 `info` 换成 `core` 或 `uncore` 标记或取消标记瞄准的容器，`reset` 重置未完成的战斗，`limit <数字|default>` 设置次数上限，`remove confirm` 删除登记和保护。备份 `plugins/rosidis/encounters/sites/`，保持已有记录引用的模板 ID 不变。  
    In the area, run `/rosistructgpt arena info` to check status. Replace `info` with `core` or `uncore` to mark or unmark a targeted container, `reset` to reset an unfinished fight, `limit <number|default>` to set a local cap, or `remove confirm` to delete the registration and protection. Back up `plugins/rosidis/encounters/sites/` and preserve profile IDs referenced by saved sites.
 
+首领名称来自 `name`。本插件只改写可归因于受管首领的死亡消息。服务器隐藏死亡消息时不会另发公告，其他死亡播报插件可能改变最终显示。
+
+The name comes from `name`. The plugin updates only death messages attributable to managed bosses. It respects hidden death messages. Other plugins may change the final text.
+
 <a id="journal"></a>
 
 ## 与 RosiCodex 联动 / Connecting RosiCodex
 
-1. 安装本版和 [RosiCodex 0.3.0](https://github.com/rosidis-0721rosidis-0721/RosiCodex/releases/tag/v0.3.0)，在 `plugins/RosiCodex/catalog.yml` 保留 `auto-sync: true`。两款插件都可以独立运行。  
-   Install this release alongside [RosiCodex 0.3.0](https://github.com/rosidis-0721rosidis-0721/RosiCodex/releases/tag/v0.3.0). Keep `auto-sync: true` in `plugins/RosiCodex/catalog.yml`. Either plugin can also run independently.
+1. 安装本版和 [RosiCodex 0.3.1](https://github.com/rosidis-0721rosidis-0721/RosiCodex/releases/tag/v0.3.1)，在 `plugins/RosiCodex/catalog.yml` 保留 `auto-sync: true`。两款插件都可以独立运行。  
+   Install this release alongside [RosiCodex 0.3.1](https://github.com/rosidis-0721rosidis-0721/RosiCodex/releases/tag/v0.3.1). Keep `auto-sync: true` in `plugins/RosiCodex/catalog.yml`. Either plugin can also run independently.
 2. 添加启用的住宅或含 `worldgen/structure/*.json` 的模块，完整重启后在控制台运行 `rosistructgpt` 和 `rosicodex status`。游戏内用 `/codex` 浏览。单独的 NBT、模板池或群系标签不会各自创建条目。  
    Add an enabled house or a module with a `worldgen/structure/*.json` definition, restart and run `rosistructgpt` and `rosicodex status` in the console. Browse with `/codex`. NBT files, template pools and biome tags alone do not create entries.
 3. 在 `building.yml` 中可选填 `codex-name`、`codex-where`、`codex-rules`、`codex-story`、`codex-loot` 和 `codex-secret`。设置 `codex: false` 可排除该住宅。手写的相同条目 ID、结构键或箱子战利品表优先。仅加入村庄的房屋可通过专属箱子战利品表或管理员登记识别。  
@@ -306,9 +314,9 @@ With JDK 21 and Maven 3.9, run the following command in the directory containing
 mvn clean verify
 ```
 
-构建产物为 `target/RosiStructGPT-1.6.0.jar`。Maven 会下载编译和测试依赖，包括可选集成所需的 CraftEngine API。运行时只使用原版内容的服务器可以单独安装本插件。
+构建产物为 `target/RosiStructGPT-1.6.1.jar`。Maven 会下载编译和测试依赖，包括可选集成所需的 CraftEngine API。运行时只使用原版内容的服务器可以单独安装本插件。
 
-The build produces `target/RosiStructGPT-1.6.0.jar`. Maven downloads the build and test dependencies, including the CraftEngine API for the optional integration. Servers using only vanilla content can run this plugin on its own.
+The build produces `target/RosiStructGPT-1.6.1.jar`. Maven downloads the build and test dependencies, including the CraftEngine API for the optional integration. Servers using only vanilla content can run this plugin on its own.
 
 ## 许可证与参考资料 / License and references
 
