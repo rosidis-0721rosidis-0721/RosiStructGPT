@@ -1,6 +1,6 @@
 name: RosiStructGPT
-version: '1.5.0'
-authors: ['Rosidis/罗西迪斯']
+version: '1.6.0'
+authors: ['Rosidis/罗西迪斯', 'ChatGPT']
 main: cn.ruilin.village.Villages
 bootstrapper: cn.ruilin.village.VillageBootstrap
 api-version: '1.21.11'
