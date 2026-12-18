@@ -40,6 +40,7 @@ final class ComposerTest {
     void firstStartNeedsNeitherTemplatesNorCraftEngine() throws Exception {
         var first = composer().generate();
         assertFalse(first.hasData());
+        assertTrue(first.journal().isEmpty());
         assertFalse(first.craftEngine());
         assertTrue(first.used().isEmpty());
         assertTrue(first.summary().isEmpty());
@@ -96,6 +97,8 @@ final class ComposerTest {
         var output = composer.generate();
         assertTrue(output.hasData());
         assertTrue(output.usesVillagePool());
+        assertEquals("ruilin:plains_probe", output.journal().get("house:probe").get("key"));
+        assertThrows(UnsupportedOperationException.class, () -> output.journal().clear());
         assertArrayEquals(cell, Files.readAllBytes(dir.resolve("house.nbt")));
         try (var zip = new ZipFile(output.file().toFile())) {
             String data =
@@ -168,5 +171,22 @@ final class ComposerTest {
                         List.of("minecraft:flow_banner_pattern 1 1 1"));
         assertThrows(
                 IllegalArgumentException.class, () -> Composer.loot(cfg, "ruilin:chests/check"));
+    }
+
+    @Test
+    void publicMetadataIsAllowlistedAndOptOutIsLocal() {
+        var index = new JournalIndex();
+        index.house("x", Map.of("codex", false), true, true, 1);
+        assertTrue(index.snapshot().isEmpty());
+        index.house("y", Map.of("codex-name", "Y", "unrelated", "omit"), false, true, 1);
+        var row = index.snapshot().get("house:y");
+        assertFalse(row.containsKey("key"));
+        assertFalse(row.containsValue("omit"));
+        assertEquals("Y", row.get("name"));
+        index.module(
+                "data/test/worldgen/structure/set/id.json",
+                new byte[0],
+                text -> Map.of("biomes", "#minecraft:is_end"));
+        assertEquals("end", index.snapshot().get("test:set/id").get("section"));
     }
 }
