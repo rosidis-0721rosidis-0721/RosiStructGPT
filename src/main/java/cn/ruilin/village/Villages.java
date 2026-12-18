@@ -11,6 +11,21 @@ import java.util.List;
 
 @SuppressWarnings({"UnstableApiUsage", "deprecation"})
 public final class Villages extends JavaPlugin {
+    private volatile ChallengeService encounters;
+    private volatile java.util.Map<String, java.util.Map<String, String>> journal =
+            java.util.Map.of();
+
+    public java.util.Map<String, java.util.Map<String, String>> codexEntries() {
+        return journal;
+    }
+
+    public java.util.Map<String, String> codexBoss(org.bukkit.entity.LivingEntity actor) {
+        var service = encounters;
+        return service == null || !org.bukkit.Bukkit.isOwnedByCurrentRegion(actor)
+                ? java.util.Map.of()
+                : service.identify(actor.getUniqueId());
+    }
+
     private List<String> report = List.of();
 
     @Override
@@ -33,6 +48,20 @@ public final class Villages extends JavaPlugin {
                 result.add("就绪，暂无启用的结构 / Ready. No structures are enabled.");
             }
             result.addAll(boot.summary());
+            journal = boot.journal();
+            result.add("本地图鉴条目 / Local journal entries " + journal.size());
+            try {
+                var service = new ChallengeService(this, boot.file().getParent());
+                result.add(service.start());
+                encounters = service;
+            } catch (Exception | LinkageError failure) {
+                getLogger()
+                        .log(
+                                java.util.logging.Level.SEVERE,
+                                "交互模块未启用 / Encounters unavailable",
+                                failure);
+                result.add("请检查场地配置 / Check encounters.yml and saved sites");
+            }
             result.forEach(getLogger()::info);
         } catch (Exception | LinkageError failure) {
             String message = "自检失败 / Startup check failed · " + failure.getMessage();
@@ -47,6 +76,7 @@ public final class Villages extends JavaPlugin {
                     @Override
                     public boolean canUse(CommandSender sender) {
                         return sender.isOp()
+                                || sender.hasPermission("rosistructgpt.arena.admin")
                                 || sender.hasPermission("rosistructgpt.status")
                                 || sender.hasPermission("ruilinvillages.status");
                     }
@@ -55,6 +85,14 @@ public final class Villages extends JavaPlugin {
                     public void execute(CommandSourceStack source, String[] args) {
                         CommandSender sender = source.getSender();
                         if (!canUse(sender)) return;
+                        if (args.length > 0 && args[0].equalsIgnoreCase("arena")) {
+                            if (encounters != null && sender instanceof org.bukkit.entity.Player p)
+                                encounters.command(p, args);
+                            else
+                                sender.sendMessage(
+                                        "请在游戏内使用已启用的交互模块 / Use in game with encounters enabled.");
+                            return;
+                        }
                         for (String line : report)
                             sender.sendMessage("[" + Composer.PLUGIN_NAME + "] " + line);
                     }

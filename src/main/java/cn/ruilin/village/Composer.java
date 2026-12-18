@@ -17,7 +17,7 @@ final class Composer {
     static final String BASE = "data/ruilin/";
     static final String META =
             """
-{"pack":{"pack_format":94,"min_format":[94,1],"max_format":[94,1],"description":"RosiStructGPT 1.5.0 | Minecraft Java 1.21.11"}}
+{"pack":{"pack_format":94,"min_format":[94,1],"max_format":[94,1],"description":"RosiStructGPT 1.6.0 | Minecraft Java 1.21.11"}}
 """;
     private static final String HOUSE =
             """
@@ -35,7 +35,8 @@ final class Composer {
             Map<String, Integer> used,
             boolean usesVillagePool,
             boolean craftEngine,
-            boolean hasData) {}
+            boolean hasData,
+            Map<String, Map<String, String>> journal) {}
 
     private final Reader reader;
     private final ClassLoader serverResources;
@@ -222,7 +223,8 @@ final class Composer {
     }
 
     // Read only structure-related resources from administrator-supplied directories.
-    private int putModules(ZipOutputStream zip, List<String> info) throws IOException {
+    private int putModules(ZipOutputStream zip, List<String> info, JournalIndex index)
+            throws IOException {
         int count = 0;
         for (Path module : subdirectories(packs)) {
             Path data = module.resolve("data");
@@ -243,7 +245,9 @@ final class Composer {
                                         + "tags/worldgen/(biome|structure)|loot_table)/[a-z0-9_./-]+[.]json)"),
                             "不支持的结构资源 " + file);
                     require(!path.equals(POOL), "平原村庄住宅池由 buildings 管理 " + file);
-                    put(zip, path, bytes(file, 8 * 1024 * 1024));
+                    byte[] dataBytes = bytes(file, 8 * 1024 * 1024);
+                    put(zip, path, dataBytes);
+                    index.module(path, dataBytes, reader);
                     count++;
                 }
             }
@@ -308,6 +312,7 @@ final class Composer {
         require(folders.size() <= 128, "建筑目录最多 128 个");
         List<String> info = new ArrayList<>();
         var houses = new StringJoiner(",\n");
+        JournalIndex index = new JournalIndex();
         boolean hasData = false;
         Path tmp = Files.createTempFile(home, ".building-", ".tmp"),
                 dst = home.resolve("generated.zip");
@@ -315,7 +320,7 @@ final class Composer {
             try (var zip =
                     new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp)))) {
                 put(zip, "pack.mcmeta", META);
-                if (active) hasData = putModules(zip, info) > 0;
+                if (active) hasData = putModules(zip, info, index) > 0;
                 for (Path folder : folders) {
                     String id = folder.getFileName().toString();
                     try {
@@ -366,6 +371,7 @@ final class Composer {
                                         + "],\"fallback\":\"minecraft:empty\"}";
                         put(zip, BASE + "worldgen/template_pool/test/" + id + ".json", probe);
                         if (independent) putIndependent(zip, id, settings);
+                        index.house(id, settings, independent, chest, weight);
                         hasData = true;
                         info.add(
                                 id
@@ -418,7 +424,8 @@ final class Composer {
                     Map.copyOf(used),
                     houses.length() > 0,
                     craftEngine,
-                    hasData);
+                    hasData,
+                    index.snapshot());
         } finally {
             Files.deleteIfExists(tmp);
         }
