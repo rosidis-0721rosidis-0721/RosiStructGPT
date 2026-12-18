@@ -17,7 +17,7 @@ final class Composer {
     static final String BASE = "data/ruilin/";
     static final String META =
             """
-{"pack":{"pack_format":94,"min_format":[94,1],"max_format":[94,1],"description":"RosiStructGPT 1.6.1 | Minecraft Java 1.21.11"}}
+{"pack":{"pack_format":94,"min_format":[94,1],"max_format":[94,1],"description":"RosiStructGPT 1.7.0 | Minecraft Java 1.21.11"}}
 """;
     private static final String HOUSE =
             """
@@ -36,7 +36,8 @@ final class Composer {
             boolean usesVillagePool,
             boolean craftEngine,
             boolean hasData,
-            Map<String, Map<String, String>> journal) {}
+            Map<String, Map<String, String>> journal,
+            ContentPacks content) {}
 
     private final Reader reader;
     private final ClassLoader serverResources;
@@ -201,7 +202,7 @@ final class Composer {
                 .formatted(lootId, min, max, entries(cfg.get("items")), optional);
     }
 
-    private static void put(ZipOutputStream zip, String path, byte[] bytes) throws IOException {
+    static void put(ZipOutputStream zip, String path, byte[] bytes) throws IOException {
         ZipEntry entry = new ZipEntry(path);
         entry.setTime(1704067200000L);
         zip.putNextEntry(entry);
@@ -209,7 +210,7 @@ final class Composer {
         zip.closeEntry();
     }
 
-    private static void put(ZipOutputStream zip, String path, String text) throws IOException {
+    static void put(ZipOutputStream zip, String path, String text) throws IOException {
         put(zip, path, text.getBytes(StandardCharsets.UTF_8));
     }
 
@@ -223,10 +224,12 @@ final class Composer {
     }
 
     // Read only structure-related resources from administrator-supplied directories.
-    private int putModules(ZipOutputStream zip, List<String> info, JournalIndex index)
+    private int putModules(
+            ZipOutputStream zip, List<String> info, JournalIndex index, Set<String> occupied)
             throws IOException {
         int count = 0;
         for (Path module : subdirectories(packs)) {
+            if (!PackStore.legacy(module)) continue;
             Path data = module.resolve("data");
             require(Files.isDirectory(data, LinkOption.NOFOLLOW_LINKS), "缺少目录 " + data);
             int before = count;
@@ -246,6 +249,7 @@ final class Composer {
                             "不支持的结构资源 " + file);
                     require(!path.equals(POOL), "平原村庄住宅池由 buildings 管理 " + file);
                     byte[] dataBytes = bytes(file, 8 * 1024 * 1024);
+                    occupied.add(path);
                     put(zip, path, dataBytes);
                     index.module(path, dataBytes, reader);
                     count++;
@@ -314,13 +318,29 @@ final class Composer {
         var houses = new StringJoiner(",\n");
         JournalIndex index = new JournalIndex();
         boolean hasData = false;
+        ContentPacks content;
         Path tmp = Files.createTempFile(home, ".building-", ".tmp"),
                 dst = home.resolve("generated.zip");
         try {
             try (var zip =
                     new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp)))) {
                 put(zip, "pack.mcmeta", META);
-                if (active) hasData = putModules(zip, info, index) > 0;
+                Set<String> occupied = new HashSet<>();
+                if (active) hasData = putModules(zip, info, index, occupied) > 0;
+                content = ContentPacks.load(home, craftEngine, occupied);
+                for (var res : content.resources.entrySet()) {
+                    if (active || !res.getKey().contains("/worldgen/structure_set/")) {
+                        put(zip, res.getKey(), res.getValue());
+                        hasData = true;
+                    }
+                }
+                if (!content.sources.isEmpty() || content.recovered)
+                    info.add(
+                            "内容包 / Content packs "
+                                    + content.sources.size()
+                                    + " · "
+                                    + (content.recovered ? "已回退 / Fallback" : "当前配置 / Current"));
+                info.addAll(content.reports);
                 for (Path folder : folders) {
                     String id = folder.getFileName().toString();
                     try {
@@ -425,7 +445,8 @@ final class Composer {
                     houses.length() > 0,
                     craftEngine,
                     hasData,
-                    index.snapshot());
+                    index.snapshot(),
+                    content);
         } finally {
             Files.deleteIfExists(tmp);
         }

@@ -26,6 +26,22 @@ public final class Villages extends JavaPlugin {
                 : service.identify(actor.getUniqueId());
     }
 
+    public String codexJournalV1() {
+        return encounters == null
+                ? "structures: {}\nbosses: {}\n"
+                : VillageBootstrap.output.content().journal();
+    }
+
+    public java.util.Map<String, String> contentVersionsV1() {
+        var versions = new java.util.TreeMap<String, String>();
+        if (encounters != null)
+            VillageBootstrap.output
+                    .content()
+                    .sources
+                    .forEach((id, v) -> versions.put(id, v.version()));
+        return java.util.Collections.unmodifiableMap(versions);
+    }
+
     private List<String> report = List.of();
 
     @Override
@@ -54,6 +70,13 @@ public final class Villages extends JavaPlugin {
                 var service = new ChallengeService(this, boot.file().getParent());
                 result.add(service.start());
                 encounters = service;
+                try {
+                    boot.content().commit();
+                } catch (java.io.IOException io) {
+                    getLogger().warning("快照写入失败 / Snapshot failed " + io.getMessage());
+                } finally {
+                    boot.content().releaseBinaries();
+                }
             } catch (Exception | LinkageError failure) {
                 getLogger()
                         .log(
@@ -85,6 +108,22 @@ public final class Villages extends JavaPlugin {
                     public void execute(CommandSourceStack source, String[] args) {
                         CommandSender sender = source.getSender();
                         if (!canUse(sender)) return;
+                        if (args.length > 0 && args[0].equalsIgnoreCase("packs")) {
+                            var boot = VillageBootstrap.output;
+                            if (boot == null || encounters == null) {
+                                sender.sendMessage("内容包未就绪 / Packs unavailable");
+                                return;
+                            }
+                            sender.sendMessage(
+                                    "Format 1 · "
+                                            + contentVersionsV1()
+                                            + " · "
+                                            + (boot.content().recovered
+                                                    ? "已回退 / Fallback"
+                                                    : "当前配置 / Current"));
+                            boot.content().reports.forEach(sender::sendMessage);
+                            return;
+                        }
                         if (args.length > 0 && args[0].equalsIgnoreCase("arena")) {
                             if (encounters != null && sender instanceof org.bukkit.entity.Player p)
                                 encounters.command(p, args);

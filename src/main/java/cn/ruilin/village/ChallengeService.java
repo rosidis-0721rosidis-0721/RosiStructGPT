@@ -66,7 +66,14 @@ final class ChallengeService implements Listener {
                 Files.copy(Objects.requireNonNull(in), config);
             }
         Map<String, Object> root = VillageBootstrap.parse(Files.readString(config));
-        var rows = (Map<String, Object>) Objects.requireNonNull(root.get("profiles"), "profiles");
+        var rows =
+                new LinkedHashMap<>(
+                        (Map<String, Object>)
+                                Objects.requireNonNull(root.get("profiles"), "profiles"));
+        for (String key : rows.keySet())
+            Nbt.require(!key.contains(":"), "Namespaced IDs are reserved for content packs");
+        if (VillageBootstrap.output != null)
+            rows.putAll(VillageBootstrap.output.content().profiles);
         for (var row : rows.entrySet()) {
             Profile cfg = Profile.read(row.getKey(), (Map<String, Object>) row.getValue());
             checkItem(cfg.cost(), cfg.amount());
@@ -194,7 +201,11 @@ final class ChallengeService implements Listener {
     }
 
     private synchronized boolean put(Encounter a, boolean save) throws IOException {
-        if (sites.values().stream().anyMatch(a::overlaps)) return false;
+        for (int x = (a.center.x() - a.radius) >> 4; x <= (a.center.x() + a.radius) >> 4; x++)
+            for (int z = (a.center.z() - a.radius) >> 4; z <= (a.center.z() + a.radius) >> 4; z++) {
+                var candidates = index.get(new Cell(a.world, x, z));
+                if (candidates != null && candidates.stream().anyMatch(a::overlaps)) return false;
+            }
         if (save) a.save(dir, false);
         sites.put(a.key(), a);
         cells(a, true);

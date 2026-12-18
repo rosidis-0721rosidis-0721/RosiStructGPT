@@ -90,7 +90,7 @@ final class Encounter {
         }
 
         static Profile read(String id, Map<String, Object> c) {
-            require(id.matches("[a-z0-9_]{1,32}"), "无效模板名称 " + id);
+            require((id.matches("[a-z0-9_]{1,32}") || id.matches(PackStore.ID)), "无效模板名称 " + id);
             String appearance = text(c, "appearance", "HUSK");
             require(
                     Set.of(
