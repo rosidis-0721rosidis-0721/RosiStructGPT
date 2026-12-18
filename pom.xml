@@ -3,7 +3,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>cn.ruilin</groupId>
   <artifactId>RosiStructGPT</artifactId>
-  <version>1.6.1</version>
+  <version>1.7.0</version>
   <name>RosiStructGPT</name>
   <description>Custom structure generation for Minecraft Java Edition 1.21.11</description>
   <licenses>

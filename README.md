@@ -4,21 +4,23 @@
 
 **Let players discover each other’s builds as they explore the world.**
 
-v1.6.1 · Minecraft Java Edition **1.21.11** · Java **21** · Paper / Folia · [MIT](LICENSE) · **Rosidis/罗西迪斯**
+v1.7.0 · Minecraft Java Edition **1.21.11** · Java **21** · Paper / Folia · [MIT](LICENSE) · **Rosidis/罗西迪斯**
 
 **主要制作人 / Main creators**  Rosidis/罗西迪斯 · ChatGPT（AI 协作开发 / AI-assisted development）
 
 [项目初衷 / Motivation](#why) · [安装 / Installation](#install) · [导入住宅 / Import a house](#house) · [配置 / Configuration](#settings) · [多模块结构 / Modular structures](#modules) · [验证 / Verification](#verify) · [构建 / Build](#build)
 
-## 1.6.1 更新 / Changes in 1.6.1
+## 1.7.0 更新 / Changes in 1.7.0
 
-[下载 JAR / Download](https://github.com/rosidis-0721rosidis-0721/RosiStructGPT/releases/tag/v1.6.1) · [交互首领 / Encounters](#encounters) · [图鉴联动 / Journal integration](#journal)
+[下载 JAR / Download](https://github.com/rosidis-0721rosidis-0721/RosiStructGPT/releases/tag/v1.7.0) · [交互首领 / Encounters](#encounters) · [图鉴联动 / Journal integration](#journal)
 
 | 中文 | English |
 |---|---|
-| 修复交互首领的击杀提示。玩家受到致命攻击时，死亡消息使用配置的首领名称，兼容玩家模型和生物外观。 | Fatal hits by an encounter boss now use its configured name in player death messages for both mannequin and mob appearances. |
-| 新增可选开战和战败语录。每处场地分别抽取台词，存在多个不同选项时避免连续重复。 | Optional opening and defeat lines are selected per site. Consecutive repeats are avoided when there are multiple distinct choices. |
-| 沿用 1.6.0 的目录和配置。只需替换 JAR 并完整重启。未配置语录时保留原有行为。 | Keep the 1.6.0 folders and configuration. Replace the JAR and restart the server. Existing dialogue works unchanged when the new fields are absent. |
+| 新增格式 1 内容包。一个 ZIP 或目录可以声明作者、版本、依赖、模板、生成规则、战利品、交互首领和可选图鉴页。 | Format 1 packs combine author details, versions, dependencies, templates, placement rules, loot, encounters and optional journal entries in a ZIP or directory. |
+| 独立保存服主覆盖项，检查包依赖和资源冲突。校验失败时尝试恢复上次有效快照。 | Server overrides are stored separately. Dependency and resource checks run before registration. If validation fails, the loader attempts to restore the last valid snapshot. |
+| 场地重叠检测只检查相关区块。保留 1.6.1 的住宅、原生模块和首领存档。 | Encounter overlap checks use a chunk index. Houses, raw modules and saved encounters from 1.6.1 remain supported. |
+
+[内容包教程 / Pack guide](#format1) · [升级与回退 / Upgrades and recovery](#restore)
 
 <a id="why"></a>
 
@@ -59,8 +61,8 @@ House mode adds templates to the vanilla plains village house pool. The same tem
 | 服务端 / Server | 面向支持 Paper 数据包发现 API 的 Paper、Folia 及兼容分支。项目源于 Lophine，具体分支构建需自行验证 | Targets Paper, Folia, and forks that support Paper’s data pack discovery API. The project began on Lophine. Verify compatibility with your specific server build. |
 | CraftEngine | 可选。自定义内容适配 26.9.2，并需要对应的内容包 | Optional. Custom content targets 26.9.2 and requires the corresponding content packs |
 
-1. 备份世界并停服，将 `RosiStructGPT-1.6.1.jar` 放入 `plugins/`。同一时间只安装一个版本。  
-   Back up the world, stop the server, and place `RosiStructGPT-1.6.1.jar` in `plugins/`. Keep only one version of the plugin in that directory.
+1. 备份世界并停服，将 `RosiStructGPT-1.7.0.jar` 放入 `plugins/`。同一时间只安装一个版本。  
+   Back up the world, stop the server, and place `RosiStructGPT-1.7.0.jar` in `plugins/`. Keep only one version of the plugin in that directory.
 2. 启动服务器，在控制台执行 `rosistructgpt`。全新安装应显示「就绪，暂无启用的结构」。  
    Start the server and run `rosistructgpt` in the console. A fresh installation should report “Ready. No structures are enabled.”
 3. 停服后按下面的步骤添加内容。每次增删模板或修改配置后都要完整重启。插件会自动注册生成的数据包，手动复制到世界的 `datapacks/` 目录会造成重复。  
@@ -149,9 +151,9 @@ enabled: true
 craftengine: false
 ```
 
-全局设置 `enabled: false` 会停用新增住宅和外部结构包。住宅目录下仍启用的箱子战利品表会继续注册，供已生成的未开箱子使用。单独暂停一栋住宅时，在它的 `building.yml` 中设置 `enabled: false`。
+全局设置 `enabled: false` 会暂停住宅和格式 1 内容包的新增生成，并停止加载旧式原生模块。住宅目录下仍启用的箱子战利品表会继续注册，供已生成的未开箱子使用。单独暂停一栋住宅时，在它的 `building.yml` 中设置 `enabled: false`。
 
-Setting `enabled: false` globally disables new houses and external structure packs. The plugin still registers enabled house loot tables for unopened chests in existing builds. To pause one house, set `enabled: false` in its `building.yml`.
+Setting `enabled: false` globally pauses new house and format 1 placements and disables legacy raw modules. The plugin still registers enabled house loot tables for unopened chests in existing builds. To pause one house, set `enabled: false` in its `building.yml`.
 
 | 住宅设置 / House setting | 中文 | English |
 | --- | --- | --- |
@@ -198,6 +200,67 @@ Each entry specifies the item ID, weight, minimum count, and maximum count, in t
 3. 住宅战利品中的非 `minecraft:` 物品 ID 按 CraftEngine 物品解析。启用 `cabinet-loot` 时，插件会在每栋住宅中选定一个 `farmersdelight:*_cabinet` 橱柜，尝试放入一份已注册的食品。此功能需要兼容的储物控制器、空槽位和对应食品。  
    The plugin treats item IDs outside the `minecraft:` namespace as CraftEngine items. With `cabinet-loot` enabled, it selects one `farmersdelight:*_cabinet` cabinet per house and tries to add one registered food item. This requires a compatible storage controller, an empty slot, and a matching food definition.
 
+<a id="format1"></a>
+
+## 格式 1 内容包 / Format 1 packs
+
+1. 用 1.21.11 结构方块保存自己的模板，关闭“包含实体”。每个模板使用单调色板，每轴 1 至 48 格。将作品保存为 `templates/main.nbt`。  
+   Save your own template with a 1.21.11 structure block and turn off **Include entities**. Use a single palette and a size of 1–48 blocks on each axis. Save the file as `templates/main.nbt`.
+2. 在同级的包根目录编写 `pack.yml`。以下字段仅演示格式。替换作者、许可和标识，自己提供模板。  
+   Create `pack.yml` at the pack root alongside the templates directory. The following schema illustrates the fields. Set your own author, license and IDs and supply your own template.
+3. 将目录或 ZIP 放入 **`plugins/rosidis/packs/`**。ZIP 根部应直接看到 `pack.yml` 和 `templates/`。同一包只放一份。完整重启并在控制台执行 `rosistructgpt packs`。  
+   Place the directory or ZIP in **`plugins/rosidis/packs/`**. The archive root must contain `pack.yml` and `templates/` directly. Install one copy per pack. Restart the server and run `rosistructgpt packs` in the console.
+
+```yaml
+format: 1
+id: example:collection
+version: '1.0.0'
+authors: ['<author>']
+license: '<license>'
+requires:
+  minecraft: '1.21.11'
+structures:
+  entry:
+    name: '<display name>'
+    template: templates/main.nbt
+    section: overworld
+    biomes: [minecraft:plains]
+    spacing: 80
+    separation: 40
+    frequency: 0.5
+    journal:
+      icon: MAP
+      story: '<text>'
+      secret: '<hidden text>'
+      unlock: {visits: 'example:entry', count: 3}
+```
+
+| 字段 / Field | 中文 | English |
+|---|---|---|
+| `id` | 包名与内容名分开。上例生成键为 `example:entry`。每段以小写字母开头，最多 32 个小写字母、数字或下划线。保留 `minecraft`、`ruilin`、`rosistructgpt`。 | Pack and content IDs are distinct. The example registers `example:entry`. Each part starts with a lowercase letter and allows up to 32 lowercase letters, digits or underscores. The namespaces `minecraft`, `ruilin` and `rosistructgpt` are reserved. |
+| `requires` | `packs` 和 `plugins` 分别将包 ID 和插件名映射到最低三段版本。插件值 `'*'` 只检查存在。启动前检查同目录 JAR 元数据，仍需检查实际启用状态。 | `packs` and `plugins` map pack IDs and plugin names to minimum three-part versions. For plugins, `'*'` checks presence only. Startup reads nearby JAR metadata. Verify that each dependency actually starts. |
+| `section`, `biomes`, `height` | 支持 overworld、end、nether。列出对应原版群系。默认生成在地表，指定 height 则使用绝对高度。下界必须指定。 | Use overworld, end or nether and list matching vanilla biomes. Placement defaults to the surface. An explicit height is absolute and is required in the Nether. |
+| `spacing`, `separation`, `frequency`, `salt` | 网格 12–4096 区块，间隔为正且小于网格。频率大于 0 且不超过 1，作用于候选点。盐值默认从 ID 推导。 | Grid spacing is 12–4096 chunks. Separation must be positive and smaller than spacing. Frequency is a candidate probability above 0 and at most 1. Salt defaults to a value derived from the ID. |
+| `parts`, `depth` | 可选子池写作 `parts: {part: templates/part.nbt}`。模板中的拼图池填写 `example:part`。每池一个刚性模板，深度 1–7，中心距离限制 96 格。 | An optional child pool uses `parts: {part: templates/part.nbt}`. Set the jigsaw pool in the template to `example:part`. Each pool uses one rigid template. Depth is 1–7 and the center distance limit is 96 blocks. |
+| `loot` | 在建筑下添加 `loot: {rolls: [1, 2], items: ['minecraft:bread 1 1 2']}`。物品行依次为 ID、权重、最小和最大数量。可加 bonus-percent 和 bonus。每个单箱、木桶使用同一张表。 | Add `loot: {rolls: [1, 2], items: ['minecraft:bread 1 1 2']}` under the structure. Item rows specify ID, weight, minimum and maximum count. Optional fields are bonus-percent and bonus. All single chests and barrels share the table. |
+| `boss` | 在建筑下添加 `boss: {id: actor, at: [0, 1, 0], profile: {appearance: HUSK, mode: JOIN}}`。坐标为主模板内的脚部位置，请按实际结构调整。需有支撑和连续三格已保存的空气。 | Add `boss: {id: actor, at: [0, 1, 0], profile: {appearance: HUSK, mode: JOIN}}` under the structure. Adjust the local foot position to your root template. Provide a supporting block and three consecutive saved air cells. |
+| `journal` | 建筑和首领均可指定名称、图标、规则、故事、掉落说明和解锁条件。首领继承建筑板块。建筑设置 `codex: false` 可排除这两页。 | Structures and bosses can define names, icons, rules, stories, loot summaries and unlock conditions. Bosses inherit their parent’s section. Set `codex: false` on the structure to omit both pages. |
+
+只安装可信内容。格式 1 只接受清单和模板，清除普通方块实体数据，包括预装物品和告示牌文字。它保留必要的拼图字段并按配置注入战利品和标记。CE 方块重映射仍走住宅导入流程。CE 物品需要启用 `craftengine` 并安装对应物品定义。核心箱偏移按世界轴计算，请检查模板旋转后的对应位置。
+
+Use trusted packs only. Format 1 accepts only the manifest and templates. It strips ordinary block entity data, including prefilled inventories and sign text. It preserves essential jigsaw fields and adds configured loot and markers. Use the house importer for CE block remapping. CE items require `craftengine` and the matching item definitions. Core chest offsets use world axes, so check each template rotation.
+
+<a id="restore"></a>
+
+### 升级与回退 / Upgrades and recovery
+
+- 停服后备份世界和插件目录。替换作者包，保留包 ID、建筑 ID 和首领 ID。配置覆盖文件为 `plugins/rosidis/overrides/example.collection.yml`。例如 `structures: {entry: {spacing: 112}}`。仅覆盖已有字段，列表整项替换。  
+  Stop the server and back up worlds and plugin data. Replace the author pack while keeping pack, structure and boss IDs stable. In `plugins/rosidis/overrides/example.collection.yml`, use a patch such as `structures: {entry: {spacing: 112}}`. Override existing fields only. Lists are replaced in full.
+- 版本降低、重复 ID、缺少依赖或旧场地仍引用已移除的首领时，检查 `rosistructgpt packs` 和日志。校验失败会尝试恢复 `pack-state/current.zip` 中整组已通过校验的格式 1 包。快照不包含世界和玩家进度。恢复旧版时还原同一份完整备份。  
+  If a downgrade, duplicate ID, missing dependency or removed boss referenced by a saved site causes an error, check `rosistructgpt packs` and the logs. On validation failure, the loader tries the last accepted batch of format 1 packs in `pack-state/current.zip`. Snapshots exclude worlds and player progress. To roll back, restore a complete matching backup.
+- 图鉴通过 `codexJournalV1()` 读取 YAML，通过 `contentVersionsV1()` 获取包版本。两款插件分别校验配置。  
+  The journal reads YAML through `codexJournalV1()` and obtains pack versions from `contentVersionsV1()`. Each plugin validates its own configuration.
+
 <a id="modules"></a>
 
 ## 多模块结构 / Modular structures
@@ -216,9 +279,9 @@ If you already have a vanilla jigsaw structure pack, place its extracted `data/`
 | `tags/worldgen/biome/**/*.json`、`tags/worldgen/structure/**/*.json` | 群系与结构标签 / Biome and structure tags |
 | `loot_table/**/*.json` | 战利品表 / Loot tables |
 
-`**/` 表示可选的子目录。插件按原路径合并这些文件。请自行检查 JSON 引用和模板中的方块编号。住宅模式的入口转换、CE 编号映射和箱子配置只适用于 `buildings/`。重复的资源路径会导致打包失败。原版平原住宅池由住宅模式管理。
+`**/` 表示可选的子目录。插件按原路径合并这些文件。请自行检查 JSON 引用和模板中的方块编号。住宅模式的入口转换、CE 编号映射和旧版箱子配置只适用于 `buildings/`。重复的资源路径会导致打包失败。原版平原住宅池由住宅模式管理。
 
-`**/` represents optional subdirectories. The plugin merges these files into one data pack, preserving their paths. Verify the JSON references and the block IDs in your templates. Entrance conversion, CE block remapping, and chest settings apply only to `buildings/`. Duplicate resource paths cause the build to fail. House mode manages the vanilla plains house pool.
+`**/` represents optional subdirectories. The plugin merges these files into one data pack, preserving their paths. Verify the JSON references and the block IDs in your templates. Entrance conversion, CE block remapping, and legacy chest settings apply only to `buildings/`. Duplicate resource paths cause the build to fail. House mode manages the vanilla plains house pool.
 
 <a id="encounters"></a>
 
@@ -269,8 +332,8 @@ The name comes from `name`. The plugin updates only death messages attributable 
 
 ## 与 RosiCodex 联动 / Connecting RosiCodex
 
-1. 安装本版和 [RosiCodex 0.3.1](https://github.com/rosidis-0721rosidis-0721/RosiCodex/releases/tag/v0.3.1)，在 `plugins/RosiCodex/catalog.yml` 保留 `auto-sync: true`。两款插件都可以独立运行。  
-   Install this release alongside [RosiCodex 0.3.1](https://github.com/rosidis-0721rosidis-0721/RosiCodex/releases/tag/v0.3.1). Keep `auto-sync: true` in `plugins/RosiCodex/catalog.yml`. Either plugin can also run independently.
+1. 安装本版和 [RosiCodex 0.4.0](https://github.com/rosidis-0721rosidis-0721/RosiCodex/releases/tag/v0.4.0)，在 `plugins/RosiCodex/catalog.yml` 保留 `auto-sync: true`。两款插件都可以独立运行。  
+   Install this release alongside [RosiCodex 0.4.0](https://github.com/rosidis-0721rosidis-0721/RosiCodex/releases/tag/v0.4.0). Keep `auto-sync: true` in `plugins/RosiCodex/catalog.yml`. Either plugin can also run independently.
 2. 添加启用的住宅或含 `worldgen/structure/*.json` 的模块，完整重启后在控制台运行 `rosistructgpt` 和 `rosicodex status`。游戏内用 `/codex` 浏览。单独的 NBT、模板池或群系标签不会各自创建条目。  
    Add an enabled house or a module with a `worldgen/structure/*.json` definition, restart and run `rosistructgpt` and `rosicodex status` in the console. Browse with `/codex`. NBT files, template pools and biome tags alone do not create entries.
 3. 在 `building.yml` 中可选填 `codex-name`、`codex-where`、`codex-rules`、`codex-story`、`codex-loot` 和 `codex-secret`。设置 `codex: false` 可排除该住宅。手写的相同条目 ID、结构键或箱子战利品表优先。仅加入村庄的房屋可通过专属箱子战利品表或管理员登记识别。  
@@ -314,9 +377,9 @@ With JDK 21 and Maven 3.9, run the following command in the directory containing
 mvn clean verify
 ```
 
-构建产物为 `target/RosiStructGPT-1.6.1.jar`。Maven 会下载编译和测试依赖，包括可选集成所需的 CraftEngine API。运行时只使用原版内容的服务器可以单独安装本插件。
+构建产物为 `target/RosiStructGPT-1.7.0.jar`。Maven 会下载编译和测试依赖，包括可选集成所需的 CraftEngine API。运行时只使用原版内容的服务器可以单独安装本插件。
 
-The build produces `target/RosiStructGPT-1.6.1.jar`. Maven downloads the build and test dependencies, including the CraftEngine API for the optional integration. Servers using only vanilla content can run this plugin on its own.
+The build produces `target/RosiStructGPT-1.7.0.jar`. Maven downloads the build and test dependencies, including the CraftEngine API for the optional integration. Servers using only vanilla content can run this plugin on its own.
 
 ## 许可证与参考资料 / License and references
 
