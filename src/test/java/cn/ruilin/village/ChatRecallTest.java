@@ -33,6 +33,42 @@ class ChatRecallTest {
     }
 
     @Test
+    void optionalEncounterLines() {
+        var blank = site(Mode.JOIN, 0);
+        assertEquals("", blank.chooseLine(true));
+        assertEquals("", blank.chooseLine(false));
+        var a =
+                new Encounter(
+                        w,
+                        center,
+                        Profile.read(
+                                "test",
+                                Map.of(
+                                        "start-lines",
+                                        List.of("A", "B", "A"),
+                                        "defeat-lines",
+                                        "C")));
+        String last = a.chooseLine(false);
+        for (int n = 0; n < 10; n++) {
+            String current = a.chooseLine(false);
+            assertNotEquals(last, current);
+            assertEquals("C", a.chooseLine(true));
+            last = current;
+        }
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> Profile.read("test", Map.of("start-lines", List.of(""))));
+    }
+
+    @Test
+    void namedDeath() {
+        var message = ChallengeService.defeatMessage("User", "Example");
+        assertEquals(
+                "Example",
+                ((net.kyori.adventure.text.TextComponent) message.children().get(1)).content());
+    }
+
+    @Test
     void audienceBoundedByPlayerWorldAndBuilding() {
         for (var mode : Mode.values()) {
             var a = site(mode, 1);
