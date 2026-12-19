@@ -4,15 +4,19 @@
 
 **Let players discover each other’s builds as they explore the world.**
 
-v1.9.1 · Minecraft Java Edition **1.21.11** · Java **21** · Paper / Folia · [MIT](LICENSE) · **Rosidis/罗西迪斯**
+v1.10.0 · Minecraft Java Edition **1.21.11** · Java **21** · Paper / Folia · [MIT](LICENSE) · **Rosidis/罗西迪斯**
 
 **主要制作人 / Main creators**  Rosidis/罗西迪斯 · ChatGPT（AI 协作开发 / AI-assisted development）
 
 [项目初衷 / Motivation](#why) · [安装 / Installation](#install) · [导入住宅 / Import a house](#house) · [配置 / Configuration](#settings) · [多模块结构 / Modular structures](#modules) · [验证 / Verification](#verify) · [构建 / Build](#build)
 
+## 1.10.0 更新 / Changes in 1.10.0
+
+[本次更新与配置 / Changelog and configuration](CHANGELOG.md) · 场地残留清理、可选追击与新增警示技能。 / Anchor reconciliation, optional pursuit and additional telegraphed skills.
+
 ## 1.9.1 更新 / Changes in 1.9.1
 
-[下载 JAR / Download](https://github.com/rosidis-0721rosidis-0721/RosiStructGPT/releases/tag/v1.9.1) · [交互首领 / Encounters](#encounters) · [图鉴联动 / Journal integration](#journal)
+[下载 JAR / Download](https://github.com/rosidis-0721rosidis-0721/RosiStructGPT/releases/tag/v1.10.0) · [交互首领 / Encounters](#encounters) · [图鉴联动 / Journal integration](#journal)
 
 **[格式 2 与多轮挑战教程 / Format 2 and multi-round encounters](GUIDE-1.9.1.md)**
 
@@ -75,8 +79,8 @@ House mode adds templates to the vanilla plains village house pool. The same tem
 | 服务端 / Server | 面向支持 Paper 数据包发现 API 的 Paper、Folia 及兼容分支。项目源于 Lophine，具体分支构建需自行验证 | Targets Paper, Folia, and forks that support Paper’s data pack discovery API. The project began on Lophine. Verify compatibility with your specific server build. |
 | CraftEngine | 可选。自定义内容适配 26.9.2，并需要对应的内容包 | Optional. Custom content targets 26.9.2 and requires the corresponding content packs |
 
-1. 备份世界并停服，将 `RosiStructGPT-1.9.1.jar` 放入 `plugins/`。同一时间只安装一个版本。  
-   Back up the world, stop the server, and place `RosiStructGPT-1.9.1.jar` in `plugins/`. Keep only one version of the plugin in that directory.
+1. 备份世界并停服，将 `RosiStructGPT-1.10.0.jar` 放入 `plugins/`。同一时间只安装一个版本。  
+   Back up the world, stop the server, and place `RosiStructGPT-1.10.0.jar` in `plugins/`. Keep only one version of the plugin in that directory.
 2. 启动服务器，在控制台执行 `rosistructgpt`。全新安装应显示「就绪，暂无启用的结构」。  
    Start the server and run `rosistructgpt` in the console. A fresh installation should report “Ready. No structures are enabled.”
 3. 停服后按下面的步骤添加内容。每次增删模板或修改配置后都要完整重启。插件会自动注册生成的数据包，手动复制到世界的 `datapacks/` 目录会造成重复。  
@@ -391,9 +395,9 @@ With JDK 21 and Maven 3.9, run the following command in the directory containing
 mvn clean verify
 ```
 
-构建产物为 `target/RosiStructGPT-1.9.1.jar`。Maven 会下载编译和测试依赖，包括可选集成所需的 CraftEngine API。运行时只使用原版内容的服务器可以单独安装本插件。
+构建产物为 `target/RosiStructGPT-1.10.0.jar`。Maven 会下载编译和测试依赖，包括可选集成所需的 CraftEngine API。运行时只使用原版内容的服务器可以单独安装本插件。
 
-The build produces `target/RosiStructGPT-1.9.1.jar`. Maven downloads the build and test dependencies, including the CraftEngine API for the optional integration. Servers using only vanilla content can run this plugin on its own.
+The build produces `target/RosiStructGPT-1.10.0.jar`. Maven downloads the build and test dependencies, including the CraftEngine API for the optional integration. Servers using only vanilla content can run this plugin on its own.
 
 ## 许可证与参考资料 / License and references
 
