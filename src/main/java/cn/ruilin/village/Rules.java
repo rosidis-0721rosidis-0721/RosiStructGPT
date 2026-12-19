@@ -18,11 +18,14 @@ record Rules(
         List<Skill> skills,
         List<Prize> prizes,
         String skinFile,
-        String wings) {
+        String wings,
+        boolean pursuit) {
     enum Skill {
         RING,
         CROSS,
-        GATHER
+        GATHER,
+        OUTER,
+        CENTER
     }
 
     record Prize(String type, int min, int max, int from, int until, double chance) {}
@@ -34,7 +37,7 @@ record Rules(
                     + " accept decline countdown reset-seconds radius below above core health"
                     + " damage interval-ticks cost amount reward quantity costs unlock-after"
                     + " health-step damage-step regen recall-lines phase-lines skills bonus-drops"
-                    + " skin-file wing-model");
+                    + " skin-file wing-model pursuit");
     }
 
     static void item(String name) {
@@ -117,6 +120,7 @@ record Rules(
         require(
                 (file.isEmpty() && wing.isEmpty()) || "MANNEQUIN".equals(c.get("appearance")),
                 "Visuals require MANNEQUIN");
+        require(!c.containsKey("pursuit") || c.get("pursuit") instanceof Boolean, "pursuit must be true or false");
         return new Rules(
                 Collections.unmodifiableMap(costs),
                 Map.copyOf(gates),
@@ -128,7 +132,7 @@ record Rules(
                 List.copyOf(skills),
                 List.copyOf(drops),
                 file,
-                wing);
+                wing, Boolean.TRUE.equals(c.get("pursuit")));
     }
 
     static int scale(int base, int step, long revivals, int cap) {
@@ -145,6 +149,8 @@ record Rules(
             case CROSS -> Math.min(Math.abs(dx), Math.abs(dz)) <= 1.1;
             case RING -> d >= radius * radius * .16 && d <= radius * radius * .64;
             case GATHER -> d > radius * radius * .16;
+            case OUTER -> d > radius * radius * .49;
+            case CENTER -> d < radius * radius * .36;
         };
     }
 }

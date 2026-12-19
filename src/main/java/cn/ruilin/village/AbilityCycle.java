@@ -54,6 +54,8 @@ final class AbilityCycle {
                         case RING -> "避开双环之间 / Stay out of the band between the rings";
                         case GATHER -> "进入白圈 / Enter the white circle";
                         case CROSS -> "避开十字 / Leave the cross";
+                        case OUTER -> "退回内圈 / Return inside the ring";
+                        case CENTER -> "离开中心 / Leave the center";
                     };
             for (var p : party) p.sendMessage(Component.text("2 s · " + hint, NamedTextColor.GOLD));
         }
@@ -68,8 +70,9 @@ final class AbilityCycle {
                         dot(p, x + d, y, z);
                         dot(p, x, y, z + d);
                     } else {
-                        double dx = Math.cos(i * Math.PI / 8) * r * .4,
-                                dz = Math.sin(i * Math.PI / 8) * r * .4;
+                        double fraction = pending == Rules.Skill.OUTER ? .7 : pending == Rules.Skill.CENTER ? .6 : .4;
+                        double dx = Math.cos(i * Math.PI / 8) * r * fraction,
+                                dz = Math.sin(i * Math.PI / 8) * r * fraction;
                         dot(p, x + dx, y, z + dz);
                         if (pending == Rules.Skill.RING) dot(p, x + 2 * dx, y, z + 2 * dz);
                     }

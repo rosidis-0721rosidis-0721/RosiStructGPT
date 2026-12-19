@@ -332,6 +332,7 @@ final class ChallengeService implements Listener {
         if (!room(l)
                 || (w.getDifficulty() == Difficulty.PEACEFUL
                         && !p.appearance().equals("MANNEQUIN"))) return false;
+        ActorGuard.sweep(a, l, assigned::containsKey);
         var type =
                 Objects.requireNonNull(EntityType.valueOf(p.appearance()).getEntityClass())
                         .asSubclass(LivingEntity.class);
@@ -343,6 +344,7 @@ final class ChallengeService implements Listener {
                         false,
                         m -> {
                             m.addScoreboardTag(TAG);
+                            m.addScoreboardTag(ActorGuard.token(l));
                             m.setPersistent(false);
                             m.setInvulnerable(true);
                             m.customName(Component.text(p.name(), NamedTextColor.GOLD));
@@ -428,6 +430,7 @@ final class ChallengeService implements Listener {
                                         return;
                                     }
                                     if (before == COUNTDOWN) {
+                                        ActorGuard.sweep(a, loc(a, w), assigned::containsKey);
                                         cycle.reset();
                                         actor.setInvulnerable(false);
                                         actor.setSilent(false);
@@ -443,10 +446,18 @@ final class ChallengeService implements Listener {
                                         attack = 0;
                                     }
                                     if (players.isEmpty()) {
+                                        if (p.rules().pursuit()) ActorMotion.stop(actor);
                                         cycle.pending = null;
                                         return;
                                     }
-                                    if (cycle.tick(a, actor, players)) {
+                                    if (p.rules().pursuit()) {
+                                        Player closest = players.stream()
+                                                .min(Comparator.comparingDouble(v -> v.getLocation().distanceSquared(actor.getLocation())))
+                                                .orElseThrow();
+                                        ActorMotion.step(a, actor, closest);
+                                    }
+                                    boolean casting = cycle.tick(a, actor, players);
+                                    if (casting && !p.rules().pursuit()) {
                                         attack = 0;
                                         return;
                                     }
@@ -464,6 +475,7 @@ final class ChallengeService implements Listener {
                                                                                                     .getLocation())))
                                                     .orElse(null);
                                     if (victim == null) return;
+                                    if (p.rules().pursuit() && victim.getLocation().distanceSquared(actor.getLocation()) > 9) return;
                                     var from = actor.getEyeLocation();
                                     var delta =
                                             victim.getEyeLocation()
@@ -533,8 +545,16 @@ final class ChallengeService implements Listener {
                         2);
     }
 
-    private static void restore(Encounter a, LivingEntity actor) {
+    private void restore(Encounter a, LivingEntity actor) {
         actor.setInvulnerable(true);
+        if (a.cfg.rules().pursuit()) {
+            ActorMotion.stop(actor);
+            if (actor.getLocation().distanceSquared(loc(a, actor.getWorld())) > .04) {
+                // Removal handler returns the encounter to its loaded anchor.
+                actor.remove();
+                return;
+            }
+        }
         actor.setSilent(true);
         actor.setFireTicks(0);
         for (var effect : actor.getActivePotionEffects())
